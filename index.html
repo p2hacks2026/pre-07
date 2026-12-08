@@ -9,16 +9,11 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>ここに</h1>
-  <p>
-
-  </p>
-
   <div class="stage" id="stage" role="button" tabindex="0" aria-label="ドアを開ける">
-    <div class="door"><img src="images/door.png" alt=""></div>
+    <div class="door"><img src="door.png" alt=""></div>
   </div>
 
-  <script src="script.js"></script>
+  <script src="sw.js"></script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js')
         .then(() => console.log('PWAの準備ができました'));

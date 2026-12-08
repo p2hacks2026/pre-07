@@ -13,7 +13,7 @@ function openDoor() {
   stage.setAttribute('aria-label', 'ドアが開きました');
 }
 
-// ドアが開ききったら、すぐに消えていく
+// ドアが消える部分
 stage.querySelector('.door').addEventListener('transitionend', e => {
   if (e.propertyName === 'transform' && stage.classList.contains('open')) {
     stage.classList.add('gone');
