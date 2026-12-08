@@ -1,0 +1,64 @@
+:root {                       /*ドアはここを編集*/
+  color-scheme: light;
+  --open-duration: 3.2s;      /* ドアが開く時間 */
+  --open-angle: -75deg;       /* 開く角度*/
+  --fade-duration: 0.5s;      /* 開ききってから消えるまでの時間 */
+  --hinge-x: 91.2%;           /* 蝶番の位置(ドア右端) */
+  --w: min(100vw, 56.25dvh);  /* 画面に収まる幅(9:16) */
+}
+
+* { box-sizing: border-box; margin: 0; }
+
+html, body { height: 100%; background: #fff; overflow: hidden; }
+
+body {
+  display: grid;
+  place-items: center;
+  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.stage {
+  position: relative;
+  width: var(--w);
+  height: calc(var(--w) * 16 / 9);
+  perspective: calc(var(--w) * 1.6);
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+.stage.open { cursor: default; }
+.stage:focus-visible { outline: 3px solid #1a73e8; outline-offset: -3px; }
+
+.door {
+  position: absolute;
+  inset: 0;
+  transform-origin: var(--hinge-x) 50%;
+  transition: transform var(--open-duration) cubic-bezier(.45, 0, .25, 1),
+              filter var(--open-duration) ease-in-out;
+  will-change: transform;
+}
+.door img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.stage.open .door {
+  transform: rotateY(var(--open-angle));
+  filter: brightness(.88);
+}
+
+/* 開ききったら消える */
+.stage.gone .door {
+  opacity: 0;
+  transition: opacity var(--fade-duration) ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --open-duration: 1s; }
+}
