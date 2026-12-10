@@ -3,8 +3,8 @@
   --open-duration: 3.2s;      /* ドアが開く時間 */
   --open-angle: -75deg;       /* 開く角度*/
   --fade-duration: 0.5s;      /* 開ききってから消えるまでの時間 */
-  --hinge-x: 91.2%;           /* 蝶番の位置(ドア右端) */
-  --w: min(100vw, 56.25dvh);  /* 画面に収まる幅(9:16) */
+  --hinge-x: 100%;           /* 蝶番の位置(ドア右端) */
+  --w: 100vw;  /* 画面に収まる幅(9:16) */
 }
 
 * { box-sizing: border-box; margin: 0; }
@@ -12,16 +12,13 @@
 html, body { height: 100%; background: #fff; overflow: hidden; }
 
 body {
-  display: grid;
-  place-items: center;
-  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
   -webkit-tap-highlight-color: transparent;
 }
 
 .stage {
   position: relative;
   width: var(--w);
-  height: calc(var(--w) * 16 / 9);
+  height: 100dvh;
   perspective: calc(var(--w) * 1.6);
   cursor: pointer;
   outline: none;
