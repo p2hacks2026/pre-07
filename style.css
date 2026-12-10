@@ -3,8 +3,12 @@
   --open-duration: 3.2s;      /* ドアが開く時間 */
   --open-angle: -75deg;       /* 開く角度*/
   --fade-duration: 0.5s;      /* 開ききってから消えるまでの時間 */
-  --hinge-x: 100%;           /* 蝶番の位置(ドア右端) */
-  --w: 100vw;  /* 画面に収まる幅(9:16) */
+  --hinge-x: 100%;            /* 蝶番の位置(ドア右端) */
+  --w: 100vw;                 /* 画面の幅 */
+
+  --creature-w: 60%;          /* 存在の大きさ(画面幅に対して) */
+  --creature-y: 50%;          /* 存在の縦位置 */
+  --shadow-y: calc(var(--creature-y) + var(--w) * .231);  /* 影の縦位置(毛玉の足元。画像に合わせて .231 を調整) */
 }
 
 * { box-sizing: border-box; margin: 0; }
@@ -56,6 +60,118 @@ body {
   transition: opacity var(--fade-duration) ease-out;
 }
 
+/* 最初のドアに戻すときは、アニメなしで一瞬で戻す */
+.stage.no-anim .door,
+.stage.no-anim .shadow { transition: none; }
+
+/* ---------- ドアの奥の白い空間 ---------- */
+.space { position: absolute; inset: 0; }
+
+/* 影: 存在が消えたあとも残る */
+.shadow {
+  position: absolute;
+  left: 50%;
+  top: var(--shadow-y);
+  width: calc(var(--creature-w) * .85);
+  height: calc(var(--w) * .09);
+  transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(0,0,0,.28), rgba(0,0,0,0));
+  opacity: 0;
+  transition: opacity 3s ease 1.6s;
+}
+.stage.vanished .shadow { opacity: 1; }
+
+/* 存在: 白い背景を乗算で抜いて、影の上にも自然に重ねる */
+.creature {
+  position: absolute;
+  left: 50%;
+  top: var(--creature-y);
+  width: var(--creature-w);
+  transform: translate(-50%, -50%);
+  mix-blend-mode: multiply;
+  opacity: 0;
+  pointer-events: none;
+  touch-action: none;
+}
+.creature.live { opacity: 1; pointer-events: auto; cursor: pointer; }
+
+/* ろうそくの火のように、ふっと */
+.creature.vanish {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1s ease-out;
+}
+
+.rig { transform-origin: 50% 85%; }   /* 足元(地面)を支点に動く */
+
+.body {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  transform-origin: 50% 85%;
+}
+
+/* 地面からにゅっと生えて、そのあとゆっくり呼吸する */
+.creature.live .body {
+  animation:
+    sprout .9s cubic-bezier(.3, 1.3, .5, 1) both,
+    breathe 4.5s ease-in-out .9s infinite;
+}
+@keyframes sprout {
+  0%   { transform: scale(.7, 0); }
+  55%  { transform: scale(.92, 1.18); }
+  80%  { transform: scale(1.06, .94); }
+  100% { transform: scale(1, 1); }
+}
+@keyframes breathe {
+  0%, 100% { transform: scale(1, 1); }
+  50%      { transform: scale(1.015, .985); }
+}
+
+/* 消えたあとの煙のような丸(ひとつだけ控えめに) */
+.wisp {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 9.2%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #000;
+  filter: blur(4px);
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.stage.vanished .wisp { animation: rise 3.4s ease-out forwards; }
+@keyframes rise {
+  0%   { opacity: .45; transform: translate(-50%, -50%) scale(.8); }
+  100% { opacity: 0;   transform: translate(-50%, -50%) translate(calc(var(--w) * .01), calc(var(--w) * -.144)) scale(1.25); }
+}
+
+/* ---------- 暗転して「さよなら」 ---------- */
+.goodbye {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #000;
+  color: #fff;
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+  font-size: clamp(28px, 7vw, 56px);
+  letter-spacing: .3em;
+  text-indent: .3em;          /* 字間ぶんのずれを戻して、ちょうど中央に */
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.4s ease 1.3s;
+  cursor: pointer;
+}
+.goodbye span { opacity: 0; transition: opacity .3s ease; }
+.goodbye.show { opacity: 1; pointer-events: auto; transition: opacity 2s ease; }
+.goodbye.show span { opacity: 1; transition: opacity 1.6s ease 1.4s; }
+
 @media (prefers-reduced-motion: reduce) {
   :root { --open-duration: 1s; }
+  .creature.live .body { animation: sprout .4s ease-out both; }
 }
