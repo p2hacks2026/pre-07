@@ -1,26 +1,29 @@
+const CACHE = 'sayonara-v2';   // 更新を反映したいときは v2, v3... と上げる
+const FILES = ['./', './index.html', './style.css', './manifest.json', './icon.png', './door.png', './fate.png'];
+
 self.addEventListener('install', (event) => {
-  console.log('Service Worker インストール完了');
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));
+  self.skipWaiting();
 });
 
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+// ネットワーク優先。つながらないときだけ保存したものを使う(オフラインでも動く)
 self.addEventListener('fetch', (event) => {
-});
-
-const stage = document.getElementById('stage');
-
-function openDoor() {
-  if (stage.classList.contains('open')) return;
-  stage.classList.add('open');
-  stage.setAttribute('aria-label', 'ドアが開きました');
-}
-
-// ドアが消える部分
-stage.querySelector('.door').addEventListener('transitionend', e => {
-  if (e.propertyName === 'transform' && stage.classList.contains('open')) {
-    stage.classList.add('gone');
-  }
-});
-
-stage.addEventListener('click', openDoor);
-stage.addEventListener('keydown', e => {
-  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDoor(); }
+  if (event.request.method !== 'GET') return;
+  event.respondWith(
+    fetch(event.request)
+      .then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(event.request, copy));
+        return res;
+      })
+      .catch(() => caches.match(event.request))
+  );
 });
