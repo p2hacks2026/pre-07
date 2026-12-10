@@ -1,5 +1,5 @@
-const CACHE = 'sayonara-v2';   // 更新を反映したいときは v2, v3... と上げる
-const FILES = ['./', './index.html', './style.css', './manifest.json', './icon.png', './door.png', './fate.png'];
+const CACHE = 'sayonara-v3';   // 更新を反映したいときは v2, v3... と上げる
+const FILES = ['./', './index.html', './style.css', './manifest.json', './icon.png', './door.png', './fate.jpg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));

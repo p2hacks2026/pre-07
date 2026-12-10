@@ -3,11 +3,11 @@
   --open-duration: 3.2s;      /* ドアが開く時間 */
   --open-angle: -75deg;       /* 開く角度*/
   --fade-duration: 0.5s;      /* 開ききってから消えるまでの時間 */
-  --hinge-x: 100%;           /* 蝶番の位置(ドア右端) */
-  --w: 100vw;  /* 画面に収まる幅(9:16) */
-  --dw: max(100vw, calc(100dvh * 886 / 1839));   /* ドアの幅 */ /*仮*/
-  --dh: max(100dvh, calc(100vw * 1839 / 886));   /* ドアの高さ */ /*仮*/
+  --hinge-x: 100%;            /* 蝶番の位置(ドア右端) */
+  --w: 100vw;                 /* 画面の幅 */
 
+  --creature-w: 60%;          /* 存在の大きさ(画面幅に対して) */
+  --creature-y: 50%;          /* 存在の縦位置 */
 }
 
 * { box-sizing: border-box; margin: 0; }
@@ -19,12 +19,9 @@ body {
 }
 
 .stage {
-  position: fixed;
-  right: 0;
-  bottom: 0;
+  position: relative;
   width: var(--w);
   height: 100dvh;
-  overflow: hidden; /*仮*/
   perspective: calc(var(--w) * 1.6);
   cursor: pointer;
   outline: none;
@@ -37,10 +34,6 @@ body {
 
 .door {
   position: absolute;
-  width: var(--dw); /*仮*/
-  height: var(--dh);
-  left: calc((100vw - var(--dw)) / 2);
-  top: calc((100dvh - var(--dh)) / 2); /*仮*/
   inset: 0;
   transform-origin: var(--hinge-x) 50%;
   transition: transform var(--open-duration) cubic-bezier(.45, 0, .25, 1),
@@ -68,24 +61,26 @@ body {
 
 /* 最初のドアに戻すときは、アニメなしで一瞬で戻す */
 .stage.no-anim .door,
-.stage.no-anim .shadow { transition: none; }
+.stage.no-anim .remnant { transition: none; }
 
 /* ---------- ドアの奥の白い空間 ---------- */
 .space { position: absolute; inset: 0; }
 
-/* 影: 存在が消えたあとも残る */
-.shadow {
+/* 存在が消えたあとに残る、つぶれた毛のかたまり */
+.remnant {
   position: absolute;
-  left: 50%;
-  top: var(--shadow-y);
-  width: calc(var(--creature-w) * .85);
-  height: calc(var(--w) * .09);
+  left: 48.8%;
+  top: calc(var(--creature-y) + var(--w) * 0.125);
+  width: calc(var(--w) * 0.286);
+  height: auto;
   transform: translate(-50%, -50%);
-  background: radial-gradient(closest-side, rgba(0,0,0,.28), rgba(0,0,0,0));
+  mix-blend-mode: multiply;   /* JPGの白い背景を抜く */
   opacity: 0;
-  transition: opacity 3s ease 1.6s;
+  transition: opacity 1.2s ease-out .2s;   /* 毛玉が消えながら、この形に変わる */
+  pointer-events: none;
+  -webkit-user-drag: none;
 }
-.stage.vanished .shadow { opacity: 1; }
+.stage.vanished .remnant { opacity: 1; }
 
 /* 存在: 白い背景を乗算で抜いて、影の上にも自然に重ねる */
 .creature {
