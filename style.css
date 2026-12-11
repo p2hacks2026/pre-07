@@ -166,12 +166,13 @@ body {
   letter-spacing: .3em;
   text-indent: .3em;          /* 字間ぶんのずれを戻して、ちょうど中央に */
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 1.4s ease 1.3s;
+  transition: opacity 1.4s ease 1.3s, visibility 0s linear 2.7s;
   cursor: pointer;
 }
 .goodbye span { opacity: 0; transition: opacity .3s ease; }
-.goodbye.show { opacity: 1; pointer-events: auto; transition: opacity 2s ease; }
+.goodbye.show { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 2s ease, visibility 0s; }
 .goodbye.show span { opacity: 1; transition: opacity 1.6s ease 1.4s; }
 
 @media (prefers-reduced-motion: reduce) {

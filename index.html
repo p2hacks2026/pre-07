@@ -1,13 +1,16 @@
 <!DOCTYPE html>
 <html lang="ja">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
   <title>さよならはエモーション</title>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon.png">
   <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
 
   <div class="stage" id="stage" role="button" tabindex="0" aria-label="ドアを開ける">
@@ -88,7 +91,7 @@
         p.d = Math.max(-.35, Math.min(.45, p.d + p.dv * dt));
         p.rot += (Math.max(-12, Math.min(12, p.vx / 50)) - p.rot) * Math.min(1, dt * 10);
         const rest = !p.drag && !p.hold && Math.abs(p.x) < .3 && Math.abs(p.y) < .3 &&
-                     Math.abs(p.vx) < 2 && Math.abs(p.vy) < 2 && Math.abs(p.d) < .003 && Math.abs(p.dv) < .05;
+          Math.abs(p.vx) < 2 && Math.abs(p.vy) < 2 && Math.abs(p.d) < .003 && Math.abs(p.dv) < .05;
         if (rest) Object.assign(p, { x: 0, y: 0, vx: 0, vy: 0, d: 0, dv: 0, rot: 0 });
         const ax = Math.min(Math.abs(p.vx) / 3500, .2), ay = Math.min(Math.abs(p.vy) / 3500, .2);
         const sy = 1 - .5 * p.d + ay - ax * .4, sx = 1 + .35 * p.d + ax - ay * .4, s = scale();
@@ -160,6 +163,24 @@
     // キーボードのどこかを押すと、すぐ消える
     document.addEventListener('keydown', () => { if (state === 'alive') vanish(); });
 
+    let themeRaf = 0;
+    function applyThemeColor(color) {
+      cancelAnimationFrame(themeRaf);
+      let meta = document.querySelector('meta[name="theme-color"]');
+      if (!meta) {
+        meta = document.createElement('meta');
+        meta.name = 'theme-color';
+        document.head.appendChild(meta);
+      }
+      // 同一値の再代入は再描画されないことがあるため、別値を1フレーム挟んで再適用する
+      meta.setAttribute('content', color === '#ffffff' ? '#fffffe' : '#ffffff');
+      themeRaf = requestAnimationFrame(() => {
+        themeRaf = requestAnimationFrame(() => {
+          meta.setAttribute('content', color);
+        });
+      });
+    }
+
     // ---- さよならをタップ → 最初のドアに戻る ----
     goodbye.addEventListener('click', () => {
       if (state !== 'goodbye') return;
@@ -174,7 +195,14 @@
       stage.setAttribute('aria-label', 'ドアを開ける');
       void stage.offsetWidth;                 // アニメなしで元に戻すためのリフロー
       stage.classList.remove('no-anim');
+      applyThemeColor('#ffffff');
       state = 'door';
+    });
+
+    goodbye.addEventListener('transitionend', e => {
+      if (e.propertyName === 'opacity' && !goodbye.classList.contains('show')) {
+        applyThemeColor('#ffffff');
+      }
     });
   </script>
 
@@ -185,4 +213,5 @@
     }
   </script>
 </body>
+
 </html>
