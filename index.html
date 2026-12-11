@@ -13,7 +13,13 @@
     const SHELL = !isFrame && !/[?&]pc\b/.test(location.search) &&
       (isDesktop || /[?&]phone\b/.test(location.search));
     function buildShell() {
-      const u = new URL(location.href); u.searchParams.set('frame', '1');
+      const u = new URL(location.href);
+      if (u.searchParams.has('reset')) {
+        try { localStorage.removeItem('sayonara_farewell'); localStorage.removeItem('sayonara_met'); } catch { }
+        u.searchParams.delete('reset');
+        try { history.replaceState(null, '', u.href); } catch { }
+      }
+      u.searchParams.set('frame', '1');
       document.body.innerHTML = '';
       document.documentElement.style.cssText = 'height:100%;overflow:hidden';
       document.body.style.cssText = 'height:100%;overflow:hidden;display:flex;justify-content:center;align-items:center;background:#e9e9ee;margin:0';
@@ -32,8 +38,17 @@
         box.style.transform = `scale(${k})`;
       };
       addEventListener('resize', fit); fit();
+      // 開発・デモ用リセット(親枠にフォーカスがある場合でも Shift+R でリセット)
+      addEventListener('keydown', e => {
+        if (e.shiftKey && e.key.toLowerCase() === 'r') {
+          e.preventDefault();
+          try { localStorage.removeItem('sayonara_farewell'); localStorage.removeItem('sayonara_met'); } catch { }
+          location.reload();
+        }
+      });
     }
   </script>
+  <link rel="preload" href="./Honoka_Shin_Mincho_L.otf" as="font" type="font/otf" crossorigin>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon.png">
   <link rel="stylesheet" href="style.css">
@@ -92,9 +107,20 @@
       <canvas class="wind" id="wind"></canvas>
     </div>
     <div class="door"><img src="door.png" alt=""></div>
+    <canvas class="door-light" id="doorLight"></canvas>
   </div>
 
   <div class="goodbye" id="goodbye" aria-live="polite"><span>さよなら</span></div>
+  <div class="farewell" id="farewell" aria-live="polite">
+    <div class="farewell-confirm" id="farewellConfirm">
+      <p class="farewell-question">さよならしますか？</p>
+      <div class="farewell-choices">
+        <button type="button" class="farewell-choice" id="farewellYes">はい</button>
+        <button type="button" class="farewell-choice" id="farewellNo">いいえ</button>
+      </div>
+    </div>
+    <div class="farewell-line" id="farewellLine"></div>
+  </div>
   <div class="boot" id="boot"></div>
 
   <script>
@@ -120,12 +146,75 @@
       const TILT_MAX_Y = 120;       // スマホを前後に傾けたとき、存在が動く最大距離(幅390px基準)
       const TILT_MAX_ROT = 16;      // スマホを傾けたときの存在の最大傾き(度)
       const WIND_LIFT = 150;        // 息を吹きかけたとき、存在が風で浮き上がる最大距離(幅390px基準)
+      const FAREWELL_DELAY = 200;   // ドアを押し始めてから、上から消え始めるまで(ミリ秒)
+      const FAREWELL_HOLD_MS = 3000;// ドアを押し続けて完全に消えるまでの長さ(ミリ秒)
+      const FAREWELL_EASE_POW = 2.4;// 最初を速く、最後をゆっくりにする強さ
+      const FAREWELL_DARK_DELAY = 1200; // ドアが消えてから暗転を始めるまで(ミリ秒)
+      const FAREWELL_CONFIRM_DELAY = 1300; // 暗転開始から「さよならしますか？」が出るまで(ミリ秒)
+      const FAREWELL_LYRICS_DELAY = 1600; // 「はい」を押してから歌詞が流れ始めるまで(ミリ秒)
+      const TAP_HINT_MS = 240;      // 2周目以降、タップ時に一瞬ドアの上端がわずかに消える長さ(ミリ秒)
+
+      // ---- 音楽・歌詞の差し込み用フック(あとで音源と歌詞タイムスタンプに差し替え) ----
+      // 各行: { at: 開始秒, duration: 表示秒, text: '表示する文字' }
+      const FAREWELL_LYRICS = [
+        { at: 1.0,  duration: 4.2, text: '（ここに歌詞が入ります）' },
+        { at: 6.4,  duration: 4.5, text: 'ヨルヲヌケ　アスヲシル' },
+        { at: 12.2, duration: 4.8, text: 'なくしたものを、思い出そう' },
+        { at: 18.4, duration: 5.0, text: 'さよなら' }
+      ];
+
+      // 将来 <audio> を組み込むときは、ここを差し替えるだけで存在の寿命と歌詞が同期する
+      const bgm = {
+        farewellStartAt: 0,
+        onCreatureBorn() {
+          // 例: 1番の再生を開始し、1番終了イベントで vanish() を呼ぶ
+        },
+        onCreatureVanish() {
+          // 例: 1番の再生を止める / フェードアウトする
+        },
+        onFarewellStart() {
+          this.farewellStartAt = performance.now();
+          // 例: フルバージョンの再生を開始する
+        },
+        getFarewellTime() {
+          // 例: 音源導入後は return fullAudio.currentTime; に差し替える
+          return (performance.now() - this.farewellStartAt) / 1000;
+        }
+      };
+
+      // ---- 不可逆状態の永続化(localStorage) & 開発・デモ用URLリセット(?reset) ----
+      const STORAGE_FAREWELL = 'sayonara_farewell';
+      const STORAGE_MET = 'sayonara_met';
+      const loadFlag = k => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
+      const saveFlag = (k, v) => { try { if (v) localStorage.setItem(k, '1'); else localStorage.removeItem(k); } catch { } };
+
+      const params = new URLSearchParams(location.search);
+      if (params.has('reset')) {
+        saveFlag(STORAGE_FAREWELL, false);
+        saveFlag(STORAGE_MET, false);
+        params.delete('reset');
+        const nextUrl = location.pathname + (params.toString() ? `?${params.toString()}` : '') + location.hash;
+        try { history.replaceState(null, '', nextUrl); } catch { }
+      }
+
+      let hasMet = loadFlag(STORAGE_MET);
+      let isFarewellDone = loadFlag(STORAGE_FAREWELL);
+      function markMet() {
+        hasMet = true;
+        saveFlag(STORAGE_MET, true);
+      }
 
       const stage = document.getElementById('stage');
+      const doorEl = stage.querySelector('.door');
       const spaceEl = stage.querySelector('.space');
       const creature = document.getElementById('creature');
       const rig = document.getElementById('rig');
       const goodbye = document.getElementById('goodbye');
+      const farewellEl = document.getElementById('farewell');
+      const farewellConfirm = document.getElementById('farewellConfirm');
+      const farewellYes = document.getElementById('farewellYes');
+      const farewellNo = document.getElementById('farewellNo');
+      const farewellLine = document.getElementById('farewellLine');
       const apple = document.getElementById('apple');
       const mark = document.getElementById('mark');
       const markGlyph = document.getElementById('markGlyph');
@@ -134,22 +223,45 @@
       const letter = document.getElementById('letter');
       const windCanvas = document.getElementById('wind');
       const windCtx = windCanvas.getContext('2d');
+      const doorLightCanvas = document.getElementById('doorLight');
+      const doorLightCtx = doorLightCanvas.getContext('2d');
       const bootEl = document.getElementById('boot');
 
       // boot → door → opening → alive → vanishing → goodbye
+      // door(長押し) → confirm → (はい) farewell → ended / (いいえ) door
       let state = 'boot';
       let lifeTimer, bornTimer, fateTimer, byeTimer, appleTimer;
+      let farewellDarkTimer, farewellConfirmTimer, farewellLyricsTimer, farewellReturnTimer, farewellRaf = 0;
+      let doorPress = null, doorHoldRaf = 0, doorRecoverRaf = 0, tapHintRaf = 0, doorWipe = 0;
+      let lightParts = [], dlRaf = 0, lightSpawnAcc = 0;
       let bootPendingTap = false;
+
+      function enterEndedState() {
+        state = 'ended';
+        stage.classList.remove('open', 'gone', 'farewell-gone');
+        stage.classList.add('ended');
+        stage.removeAttribute('role');
+        stage.removeAttribute('tabindex');
+        stage.setAttribute('aria-label', '');
+      }
 
       function finishBoot() {
         if (state !== 'boot') return;
         bootEl.classList.add('hide');
+        if (isFarewellDone) {
+          enterEndedState();
+          return;
+        }
         state = 'door';
         stage.focus();
       }
 
       function runBootPermissions(fromTap) {
         if (state !== 'boot') return;
+        if (isFarewellDone) {
+          finishBoot();
+          return;
+        }
         const pTilt = enableTilt(fromTap);
         const pMotion = enableMotion(fromTap);
         const pMic = enableMic();
@@ -172,15 +284,296 @@
         if (mic.ctx && mic.ctx.state === 'suspended') mic.ctx.resume().catch(() => { });
       }
 
+      function resizeDoorLight() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = stage.clientWidth, h = stage.clientHeight;
+        if (!w || !h) return;
+        doorLightCanvas.width = Math.round(w * dpr);
+        doorLightCanvas.height = Math.round(h * dpr);
+        doorLightCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      addEventListener('resize', resizeDoorLight);
+      resizeDoorLight();
+
+      // 消え際(edgeY)から、存在が消えるときのように控えめな光の粒が静かに昇る
+      function spawnDoorLightBatch(edgeY, count, final) {
+        const W = stage.clientWidth, H = stage.clientHeight, s = W / 390;
+        for (let i = 0; i < count; i++) {
+          const x = W * (.04 + Math.random() * .92);
+          const y = Math.max(0, Math.min(H, edgeY + (Math.random() - .5) * (final ? 32 : 20) * s));
+          const isDust = Math.random() < .35;
+          const speed = (final ? 26 : 18) + Math.random() * (final ? 40 : 34);
+          lightParts.push({
+            dust: isDust,
+            x, y,
+            vx: (Math.random() - .5) * 12 * s,
+            vy: -speed * s,
+            r: (isDust ? (1.2 + Math.random() * 1.6) : (2.2 + Math.random() * 3.0)) * s,
+            phase: Math.random() * Math.PI * 2,
+            sway: (5 + Math.random() * 10) * s,
+            life: 0,
+            maxLife: (final ? 1.5 : 1.2) + Math.random() * 1.1
+          });
+        }
+        startDoorLightLoop();
+      }
+
+      function startDoorLightLoop() {
+        if (dlRaf) return;
+        let last = performance.now();
+        const step = now => {
+          const dt = Math.min((now - last) / 1000, 1 / 30);
+          last = now;
+          const W = stage.clientWidth, H = stage.clientHeight, s = W / 390;
+          if (doorLightCanvas.width === 0 && W > 0) resizeDoorLight();
+          doorLightCtx.clearRect(0, 0, W, H);
+
+          const wiping = (state === 'door' || state === 'hinting') && doorWipe > 0 && doorWipe < 1;
+          const holding = state === 'door' && wiping && !!(doorPress && doorPress.holding);
+          const edgeY = doorWipe * H;
+
+          // 長押し中は消え際から控えめに粒を湧かせる
+          if (holding) {
+            lightSpawnAcc += dt * 16;
+            const n = Math.floor(lightSpawnAcc);
+            if (n > 0) {
+              lightSpawnAcc -= n;
+              spawnDoorLightBatch(edgeY, Math.min(n, 3), false);
+            }
+          }
+
+          // 消え際に沿って、ドアの線を白く溶かすごく淡い光のベール(無彩色・白背景)
+          if (wiping) {
+            const bandH = (holding ? 52 : 36) * s;
+            const k = holding ? 1 : .75;
+            const g = doorLightCtx.createLinearGradient(0, edgeY - bandH, 0, edgeY + bandH);
+            g.addColorStop(0, 'rgba(255, 255, 255, 0)');
+            g.addColorStop(.45, `rgba(255, 255, 255, ${(0.72 * k).toFixed(3)})`);
+            g.addColorStop(.55, `rgba(255, 255, 255, ${(0.88 * k).toFixed(3)})`);
+            g.addColorStop(.72, `rgba(130, 130, 130, ${(0.06 * k).toFixed(3)})`);
+            g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            doorLightCtx.fillStyle = g;
+            doorLightCtx.fillRect(0, edgeY - bandH, W, bandH * 2);
+          }
+
+          // 静かに昇って消える無彩色の光粒
+          const next = [];
+          for (const pt of lightParts) {
+            pt.life += dt;
+            if (pt.life >= pt.maxLife || pt.y < -20 * s) continue;
+            const u = pt.life / pt.maxLife;
+            const fade = u < .22 ? (u / .22) : Math.pow(1 - (u - .22) / .78, 1.4);
+            pt.phase += dt * 2.4;
+            pt.x += (pt.vx + Math.sin(pt.phase) * pt.sway) * dt;
+            pt.y += pt.vy * dt;
+
+            if (pt.dust) {
+              const r = pt.r * (1 - u * .35);
+              doorLightCtx.beginPath();
+              doorLightCtx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+              doorLightCtx.fillStyle = `rgba(255, 255, 255, ${(fade * .9).toFixed(3)})`;
+              doorLightCtx.fill();
+              doorLightCtx.strokeStyle = `rgba(95, 95, 95, ${(fade * .28).toFixed(3)})`;
+              doorLightCtx.lineWidth = .8 * s;
+              doorLightCtx.stroke();
+            } else {
+              const r = pt.r * (.85 + u * .35);
+              const rg = doorLightCtx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, r * 2.4);
+              rg.addColorStop(0, `rgba(255, 255, 255, ${(fade * .95).toFixed(3)})`);
+              rg.addColorStop(.45, `rgba(150, 150, 150, ${(fade * .22).toFixed(3)})`);
+              rg.addColorStop(1, 'rgba(150, 150, 150, 0)');
+              doorLightCtx.fillStyle = rg;
+              doorLightCtx.beginPath();
+              doorLightCtx.arc(pt.x, pt.y, r * 2.4, 0, Math.PI * 2);
+              doorLightCtx.fill();
+            }
+            next.push(pt);
+          }
+          lightParts = next;
+
+          dlRaf = (wiping || lightParts.length > 0)
+            ? requestAnimationFrame(step) : 0;
+        };
+        dlRaf = requestAnimationFrame(step);
+      }
+
+      // ドアを上から白背景へだんだん光に溶かして消すマスク(p: 0=全表示, 1=完全に消滅)
+      function applyDoorWipe(p) {
+        doorWipe = Math.max(0, Math.min(1, p));
+        if (doorWipe <= 0) {
+          doorEl.style.webkitMaskImage = '';
+          doorEl.style.maskImage = '';
+          doorEl.style.filter = '';
+          return;
+        }
+        const band = 22;
+        const a = (-band + doorWipe * (100 + band)).toFixed(2);
+        const b = (doorWipe * (100 + band)).toFixed(2);
+        const mask = `linear-gradient(to bottom, transparent ${a}%, #000 ${b}%)`;
+        doorEl.style.webkitMaskImage = mask;
+        doorEl.style.maskImage = mask;
+        doorEl.style.filter = `brightness(${(1 + doorWipe * .22).toFixed(3)})`;
+        startDoorLightLoop();
+      }
+
+      function cancelDoorHold(recover) {
+        if (doorHoldRaf) { cancelAnimationFrame(doorHoldRaf); doorHoldRaf = 0; }
+        if (doorRecoverRaf) { cancelAnimationFrame(doorRecoverRaf); doorRecoverRaf = 0; }
+        if (recover && doorWipe > 0) {
+          const from = doorWipe;
+          const dur = Math.max(220, from * 560);
+          const start = performance.now();
+          const step = now => {
+            if (state !== 'door') { doorRecoverRaf = 0; return; }
+            const k = Math.min(1, (now - start) / dur);
+            const eased = 1 - Math.pow(1 - k, 3);
+            applyDoorWipe(from * (1 - eased));
+            doorRecoverRaf = k < 1 ? requestAnimationFrame(step) : 0;
+          };
+          doorRecoverRaf = requestAnimationFrame(step);
+        } else {
+          applyDoorWipe(0);
+        }
+      }
+
+      // 2周目以降のタップ時: 開く直前に一瞬だけドアの上がふっと光に溶ける(長押しの気づき)
+      function openDoorWithHint() {
+        if (state !== 'door') return;
+        if (!hasMet) { openDoor(); return; }
+        cancelDoorHold(false);
+        doorPress = null;
+        resumeAudio();
+        state = 'hinting';
+        spawnDoorLightBatch(stage.clientHeight * .03, 2, false);
+        const start = performance.now();
+        const step = now => {
+          if (state !== 'hinting') { tapHintRaf = 0; return; }
+          const k = Math.min(1, (now - start) / TAP_HINT_MS);
+          // 上端だけごくわずかに(6.5%)ふっと消えて、すぐ戻りながらドアが開く
+          const peak = .065;
+          const p = k < .4 ? (peak * Math.sin((k / .4) * Math.PI * .5)) : (peak * (1 - (k - .4) / .6));
+          applyDoorWipe(Math.max(0, p));
+          if (k >= 1) {
+            tapHintRaf = 0;
+            applyDoorWipe(0);
+            state = 'door';
+            openDoor();
+            return;
+          }
+          tapHintRaf = requestAnimationFrame(step);
+        };
+        tapHintRaf = requestAnimationFrame(step);
+      }
+
       function openDoor() {
         if (state !== 'door') return;
+        cancelDoorHold(false);
+        doorPress = null;
         resumeAudio();
         state = 'opening';
         stage.classList.add('open');
         stage.setAttribute('aria-label', 'ドアが開きました');
       }
 
-      stage.querySelector('.door').addEventListener('transitionend', e => {
+      // ---- ドアが消えきったあと: 暗転して「さよならしますか？」(はい / いいえ) ----
+      function triggerConfirmFarewell() {
+        if (state !== 'door') return;
+        state = 'confirm';
+        doorPress = null;
+        if (doorHoldRaf) { cancelAnimationFrame(doorHoldRaf); doorHoldRaf = 0; }
+        if (doorRecoverRaf) { cancelAnimationFrame(doorRecoverRaf); doorRecoverRaf = 0; }
+
+        stage.classList.add('farewell-gone');
+        applyDoorWipe(0);
+        doorEl.style.pointerEvents = 'none';
+        spawnDoorLightBatch(stage.clientHeight * .9, 12, true);
+
+        clearTimeout(farewellDarkTimer);
+        clearTimeout(farewellConfirmTimer);
+        farewellDarkTimer = setTimeout(() => {
+          if (state !== 'confirm') return;
+          farewellEl.classList.add('show');
+          farewellConfirmTimer = setTimeout(() => {
+            if (state !== 'confirm') return;
+            farewellConfirm.classList.add('visible');
+          }, FAREWELL_CONFIRM_DELAY);
+        }, FAREWELL_DARK_DELAY);
+      }
+
+      farewellYes.addEventListener('click', () => {
+        if (state !== 'confirm') return;
+        state = 'farewell';
+        isFarewellDone = true;
+        saveFlag(STORAGE_FAREWELL, true);
+        stage.removeAttribute('role');
+        stage.removeAttribute('tabindex');
+        stage.setAttribute('aria-label', 'さよなら');
+        farewellConfirm.classList.remove('visible');
+        clearTimeout(farewellLyricsTimer);
+        farewellLyricsTimer = setTimeout(() => {
+          if (state !== 'farewell') return;
+          bgm.onFarewellStart();
+          startFarewellLyrics();
+        }, FAREWELL_LYRICS_DELAY);
+      });
+
+      farewellNo.addEventListener('click', () => {
+        if (state !== 'confirm') return;
+        state = 'returning';
+        clearTimeout(farewellDarkTimer);
+        clearTimeout(farewellConfirmTimer);
+        clearTimeout(farewellReturnTimer);
+        farewellConfirm.classList.remove('visible');
+        // 黒画面が明ける裏側でドアを元に戻しておく
+        stage.classList.remove('farewell-gone');
+        doorEl.style.pointerEvents = '';
+        applyDoorWipe(0);
+        farewellReturnTimer = setTimeout(() => {
+          farewellEl.classList.remove('show');
+          farewellReturnTimer = setTimeout(() => {
+            if (state !== 'returning') return;
+            state = 'door';
+            stage.focus();
+          }, 1600);
+        }, 700);
+      });
+
+      function startFarewellLyrics() {
+        if (farewellRaf) cancelAnimationFrame(farewellRaf);
+        let activeIdx = -1;
+        const endAt = FAREWELL_LYRICS.reduce((m, item) => Math.max(m, item.at + item.duration), 0) + 2.0;
+
+        const step = () => {
+          if (state !== 'farewell') { farewellRaf = 0; return; }
+          const t = bgm.getFarewellTime();
+          let idx = -1;
+          for (let i = 0; i < FAREWELL_LYRICS.length; i++) {
+            const item = FAREWELL_LYRICS[i];
+            if (t >= item.at && t < item.at + item.duration) { idx = i; break; }
+          }
+          if (idx !== activeIdx) {
+            activeIdx = idx;
+            if (idx === -1) {
+              farewellLine.classList.remove('visible');
+            } else {
+              farewellLine.textContent = FAREWELL_LYRICS[idx].text;
+              farewellLine.classList.add('visible');
+            }
+          }
+          if (t >= endAt) {
+            farewellLine.classList.remove('visible');
+            state = 'ended';
+            stage.classList.add('ended');
+            farewellRaf = 0;
+            return;
+          }
+          farewellRaf = requestAnimationFrame(step);
+        };
+        farewellRaf = requestAnimationFrame(step);
+      }
+
+      doorEl.addEventListener('transitionend', e => {
+        if (state !== 'opening') return;
         if (e.propertyName === 'transform' && stage.classList.contains('open')) {
           stage.classList.add('gone');  // ドアが開ききったら、すっと消え始める
           e.currentTarget.style.pointerEvents = 'none';   // 消えたドアが、奥のものを触れなくしないように
@@ -189,15 +582,75 @@
         }
       });
 
-      stage.addEventListener('click', openDoor);
+      // ドア画面の操作: 短タップで開ける(2周目以降は一瞬上が消える) / 長押しで上から白背景へ消え、確認へ
+      stage.addEventListener('pointerdown', e => {
+        if (state !== 'door' || doorPress || e.button > 0) return;
+        resumeAudio();
+        try { stage.setPointerCapture(e.pointerId); } catch { }
+        doorPress = { id: e.pointerId, start: performance.now(), sx: e.clientX, sy: e.clientY, holding: false, moved: false };
+
+        const step = now => {
+          if (!doorPress || state !== 'door') { doorHoldRaf = 0; return; }
+          const elapsed = now - doorPress.start;
+          if (elapsed >= FAREWELL_DELAY) {
+            if (!doorPress.holding) {
+              doorPress.holding = true;
+              if (doorRecoverRaf) { cancelAnimationFrame(doorRecoverRaf); doorRecoverRaf = 0; }
+              doorPress.baseRaw = 1 - Math.pow(1 - doorWipe, 1 / FAREWELL_EASE_POW);
+              doorPress.holdStart = now;
+            }
+            const raw = Math.min(1, (doorPress.baseRaw || 0) + (now - doorPress.holdStart) / FAREWELL_HOLD_MS);
+            const eased = 1 - Math.pow(1 - raw, FAREWELL_EASE_POW);
+            applyDoorWipe(eased);
+            if (raw >= 1) {
+              doorHoldRaf = 0;
+              triggerConfirmFarewell();
+              return;
+            }
+          }
+          doorHoldRaf = requestAnimationFrame(step);
+        };
+        doorHoldRaf = requestAnimationFrame(step);
+      });
+
+      stage.addEventListener('pointermove', e => {
+        if (!doorPress || doorPress.id !== e.pointerId || state !== 'door') return;
+        const dist = Math.hypot(e.clientX - doorPress.sx, e.clientY - doorPress.sy);
+        if (dist > 28) {
+          doorPress.moved = true;
+          if (doorPress.holding) {
+            doorPress = null;
+            cancelDoorHold(true);
+          }
+        }
+      });
+
+      function endDoorPress(e) {
+        if (!doorPress || doorPress.id !== e.pointerId) return;
+        const dp = doorPress;
+        doorPress = null;
+        if (doorHoldRaf) { cancelAnimationFrame(doorHoldRaf); doorHoldRaf = 0; }
+        if (state !== 'door') return;
+        if (dp.holding) {
+          cancelDoorHold(true);
+        } else if (e.type === 'pointerup' && !dp.moved) {
+          openDoorWithHint();
+        }
+      }
+      stage.addEventListener('pointerup', endDoorPress);
+      stage.addEventListener('pointercancel', endDoorPress);
+      stage.addEventListener('contextmenu', e => { if (state === 'door') e.preventDefault(); });
+
       stage.addEventListener('keydown', e => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDoor(); }
+        if (state !== 'door') return;
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDoorWithHint(); }
       });
 
       function spawn() {
         if (state !== 'opening') return;
         state = 'alive';
         creature.classList.add('live');
+        bgm.onCreatureBorn();
         lifeTimer = setTimeout(vanish, LIFETIME);
         appleTimer = setTimeout(dropApple, APPLE_DELAY);
       }
@@ -1152,6 +1605,7 @@
           x = W * (.15 + Math.random() * .7); y = H * (.12 + Math.random() * .7);
         } while (n++ < 30 && Math.pow((x - W / 2) / (cw * .7), 2) + Math.pow((y - cy) / (ch * .7), 2) < 1);
         Object.assign(M, { mode: 'rest', x, y, vx: 0, vy: 0, rot: 0, d: 0, dv: 0 });
+        markGlyph.textContent = '？';
         mark.classList.add('on');
         drawMark(); popMark();
       }
@@ -1893,17 +2347,29 @@
         run();
         creature.classList.add('vanish');
         stage.classList.add('dying');
+        bgm.onCreatureVanish();
         fateTimer = setTimeout(() => {
           stage.classList.add('vanished');
           byeTimer = setTimeout(() => {
+            markMet();                                          // 2周目以降はタップ時に一瞬ドアの上が消える
             goodbye.classList.add('show');
             setTimeout(() => { state = 'goodbye'; }, 3000);   // 「さよなら」が出きるまでタップ無効
           }, GOODBYE_DELAY);
         }, TOFATE_MS);
       }
 
-      // キーボードのどこかを押すと、すぐ消える
-      document.addEventListener('keydown', () => { if (state === 'alive') vanish(); });
+      // 開発・デモ用リセット(Shift+R で不可逆フラグと周回フラグを消して最初からやり直す)
+      // キーボードのその他のキーを押すと、存在がすぐ消える
+      document.addEventListener('keydown', e => {
+        if (e.shiftKey && e.key.toLowerCase() === 'r') {
+          e.preventDefault();
+          saveFlag(STORAGE_FAREWELL, false);
+          saveFlag(STORAGE_MET, false);
+          location.reload();
+          return;
+        }
+        if (state === 'alive') vanish();
+      });
 
       // ---- さよならをタップ → 最初のドアに戻る ----
       goodbye.addEventListener('click', () => {
@@ -1940,6 +2406,7 @@
         stage.setAttribute('aria-label', 'ドアを開ける');
         void stage.offsetWidth;                 // アニメなしで元に戻すためのリフロー
         stage.classList.remove('no-anim');
+        applyDoorWipe(0);
         state = 'door';
       });
 

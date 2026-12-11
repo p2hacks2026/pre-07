@@ -1,3 +1,11 @@
+@font-face {
+  font-family: "Honoka Shin Mincho";
+  src: url("./Honoka_Shin_Mincho_L.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {                       /*ドアはここを編集*/
   color-scheme: light;
   --open-duration: 3.2s;      /* ドアが開く時間 */
@@ -57,6 +65,30 @@ body {
 .stage.gone .door {
   opacity: 0;
   transition: opacity var(--fade-duration) ease-out;
+}
+
+/* アプリとさよならを選択し、ドアが消えた状態 */
+.stage.farewell-gone .door,
+.stage.ended .door {
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
+}
+.stage.ended {
+  cursor: default;
+}
+.stage.ended .door {
+  display: none;
+}
+
+/* ドアが上から光になって消えていく粒子・光の帯(Canvas) */
+.door-light {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 4;
 }
 
 /* 最初のドアに戻すときは、アニメなしで一瞬で戻す */
@@ -227,7 +259,7 @@ body {
   place-items: center;
   background: #000;
   color: #fff;
-  font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+  font-family: "Honoka Shin Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
   font-size: clamp(28px, 7vw, 56px);
   letter-spacing: .3em;
   text-indent: .3em;          /* 字間ぶんのずれを戻して、ちょうど中央に */
@@ -239,6 +271,89 @@ body {
 .goodbye span { opacity: 0; transition: opacity .3s ease; }
 .goodbye.show { opacity: 1; pointer-events: auto; transition: opacity 2s ease; }
 .goodbye.show span { opacity: 1; transition: opacity 1.6s ease 1.4s; }
+
+/* ---------- アプリとのさよなら(暗転 → 確認 → 黒背景に歌詞が流れる) ---------- */
+.farewell {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  display: grid;
+  place-items: center;
+  padding: 12% 10%;
+  background: #000;
+  color: #fff;
+  font-family: "Honoka Shin Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.8s ease;
+}
+.farewell.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+.farewell-confirm {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2.4em;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.1s ease;
+}
+.farewell-confirm.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.farewell-question {
+  font-size: clamp(19px, 5.2vw, 28px);
+  letter-spacing: .24em;
+  text-indent: .24em;
+  text-align: center;
+  font-weight: 400;
+}
+.farewell-choices {
+  display: flex;
+  gap: clamp(32px, 12vw, 64px);
+}
+.farewell-choice {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, .78);
+  font: inherit;
+  font-size: clamp(16px, 4.4vw, 22px);
+  letter-spacing: .28em;
+  text-indent: .28em;
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: color .3s ease, opacity .3s ease;
+}
+.farewell-choice:hover,
+.farewell-choice:focus-visible {
+  color: #fff;
+  outline: none;
+  text-decoration: underline;
+  text-underline-offset: 8px;
+  text-decoration-thickness: 1px;
+}
+.farewell-line {
+  grid-area: 1 / 1;
+  font-size: clamp(16px, 4.6vw, 24px);
+  line-height: 2.2;
+  letter-spacing: .22em;
+  text-indent: .22em;
+  text-align: center;
+  white-space: pre-line;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(6px);
+  transition: opacity 1.1s ease, transform 1.1s ease;
+}
+.farewell-line.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
 
 @media (prefers-reduced-motion: reduce) {
   :root { --open-duration: 1s; }
