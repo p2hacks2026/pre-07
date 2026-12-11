@@ -1,49 +1,176 @@
 <!DOCTYPE html>
 <html lang="ja">
-
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#ffffff">
   <title>さよならはエモーション</title>
+  <script>
+    // PCや統合ブラウザで開いたときはスマホサイズ(390×844)の枠(iframe)の中で動かす。URLに ?pc を付けると全画面のまま
+    const PHONE = { w: 390, h: 844 };
+    const isFrame = /[?&]frame=1\b/.test(location.search);
+    const isDesktop = matchMedia('(hover: hover), (any-pointer: fine)').matches;
+    const SHELL = !isFrame && !/[?&]pc\b/.test(location.search) &&
+                  (isDesktop || /[?&]phone\b/.test(location.search));
+    function buildShell() {
+      const u = new URL(location.href); u.searchParams.set('frame', '1');
+      document.body.innerHTML = '';
+      document.documentElement.style.cssText = 'height:100%;overflow:hidden';
+      document.body.style.cssText = 'height:100%;overflow:hidden;display:flex;justify-content:center;align-items:center;background:#e9e9ee;margin:0';
+      const box = document.createElement('div');
+      box.style.cssText = `flex:none;width:${PHONE.w}px;height:${PHONE.h}px;border:10px solid #111;border-radius:40px;overflow:hidden;background:#fff;box-shadow:0 10px 40px rgba(0,0,0,.25);box-sizing:content-box;transform-origin:center center`;
+      const fr = document.createElement('iframe');
+      fr.src = u.href; fr.style.cssText = 'width:100%;height:100%;border:0;display:block';
+      const focusFrame = () => { try { fr.contentWindow.focus(); } catch {} };
+      fr.onload = focusFrame;
+      box.appendChild(fr); document.body.appendChild(box);
+      document.body.onclick = focusFrame;
+      const fit = () => {   // ペインの幅・高さのどちらにも収まるよう縮小
+        const w = Math.min(innerWidth, document.documentElement.clientWidth);
+        const h = Math.min(innerHeight, document.documentElement.clientHeight);
+        const k = Math.max(.2, Math.min(1, (w - 24) / (PHONE.w + 20), (h - 24) / (PHONE.h + 20)));
+        box.style.transform = `scale(${k})`;
+      };
+      addEventListener('resize', fit); fit();
+    }
+  </script>
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon.png">
   <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
 
   <div class="stage" id="stage" role="button" tabindex="0" aria-label="ドアを開ける">
     <!-- ドアの奥の白い空間(ドアより先に書く=ドアの後ろに描かれる) -->
     <div class="space">
       <i class="wisp"></i>
-      <img class="remnant" src="fate.jpg" alt="" draggable="false">
+      <img class="tofate" src="tofate.png" alt="" draggable="false">
+      <img class="remnant" src="fate.png" alt="" draggable="false">
       <div class="creature" id="creature">
         <div class="rig" id="rig">
           <img class="body" src="icon.png" alt="" draggable="false">
         </div>
       </div>
+      <img class="apple" id="apple" src="apple.png" alt="" draggable="false">
+      <div class="mark" id="mark"><span id="markGlyph">？</span></div>
+      <div class="mug" id="mug">
+        <img src="mug.png" alt="" draggable="false">
+        <svg class="mug-cracks" viewBox="0 0 100 100" aria-hidden="true">
+          <path class="crack c1" d="M46 28 L42 42 L36 53 M42 42 L52 49"/>
+          <path class="crack c2" d="M52 49 L56 56 L66 64 M56 56 L47 68 L44 82 M42 42 L26 46"/>
+        </svg>
+      </div>
+      <div class="shards" id="shards"></div>
+      <div class="letter" id="letter" aria-label="白紙の手紙">
+        <svg class="letter-flat" viewBox="0 0 64 84" aria-hidden="true">
+          <path class="paper" d="M5 4 L58 3 L60 80 L4 81 Z"/>
+          <path class="rule-head" d="M12 14 Q32 13.4 52 14"/>
+          <path class="rule" d="M12 26 Q32 25.5 52 26"/>
+          <path class="rule" d="M12 36 Q32 36.4 52 36"/>
+          <path class="rule" d="M12 46 Q32 45.6 52 46"/>
+          <path class="rule" d="M12 56 Q32 56.3 52 56"/>
+          <path class="rule" d="M12 66 Q32 65.7 52 66"/>
+        </svg>
+        <svg class="letter-crumpled" viewBox="0 0 64 84" aria-hidden="true">
+          <path class="paper" d="M8 7 L26 4 L43 8 L57 5 L59 25 L55 44 L59 64 L56 79 L37 77 L21 81 L6 77 L8 55 L4 34 Z"/>
+          <polygon class="shade" points="26,4 43,8 34,27 21,21"/>
+          <polygon class="shade-dark" points="34,27 55,44 37,51 23,41"/>
+          <polygon class="shade" points="8,55 23,41 37,51 21,81 6,77"/>
+          <polygon class="shade" points="43,8 57,5 59,25 46,24"/>
+          <path class="rule-head" d="M13 15 L25 13.5 L37 16 L51 14"/>
+          <path class="rule" d="M12 26 L23 24.5 L36 27.5 L50 25"/>
+          <path class="rule" d="M11 36 L24 38 L38 35.5 L51 37.5"/>
+          <path class="rule" d="M12 46.5 L25 45 L39 48 L51 45.5"/>
+          <path class="rule" d="M12 56.5 L24 58 L38 55 L52 57"/>
+          <path class="rule" d="M13 66.5 L26 65 L39 67.5 L51 65.5"/>
+          <path class="crease-line" d="M26 4 L21 21 L4 34 M21 21 L34 27 L43 8 M34 27 L55 44 M21 21 L23 41 L8 55 M34 27 L23 41 L37 51 L55 44 M37 51 L59 64 M23 41 L21 81 M37 51 L37 77"/>
+        </svg>
+      </div>
+      <canvas class="wind" id="wind"></canvas>
     </div>
-    <div class="door"><img src="door3.png" alt=""></div>
+    <div class="door"><img src="door.png" alt=""></div>
   </div>
 
   <div class="goodbye" id="goodbye" aria-live="polite"><span>さよなら</span></div>
+  <div class="boot" id="boot"></div>
 
   <script>
-    const LIFETIME = 40000;       // 存在が消えるまで(ミリ秒)。試作は約30秒、「もう少し長く」で40秒
-    const GOODBYE_DELAY = 5500;   // 消えてから暗転を始めるまで(試作と同じ)
+    (function () {
+    if (SHELL) { buildShell(); return; }
+
+    const LIFETIME = 60000;       // 存在が消えるまで(ミリ秒)。試作は約30秒、「もう少し長く」で40秒
+    const TOFATE_MS = 1400;       // tofate.png を挟んでから fate.png に切り替わるまで(ミリ秒)
+    const GOODBYE_DELAY = 5500;   // fate.png になってから暗転を始めるまで(ミリ秒)
+    const APPLE_DELAY = 5000;     // 存在が生まれてからりんごが降ってくるまで(ミリ秒)
+    const EAT_RANGE = .25;        // りんごを食べ始める近さ(小さいほど、もっと近くに持っていかないと食べない)
+    const EAT_LAND = .23;         // 覆いかぶさったとき、りんごが足元から何割の高さに来るか(存在の高さに対して。大きいほど体の上のほう)
+    const EAT_MS = 5600;          // 食べる動作の長さ(ミリ秒)
+    const MARK_DELAY = 3000;      // りんごを食べ終わってから？が現れるまで(ミリ秒)
+    const MARK_GRAVITY = 0;       // ？！の重力。0=ふわっと浮いたまま。2600にするとりんごのように落ちる
+    const MUG_DELAY = 5000;       // ！に変化させてから放置でマグカップに変わるまで(ミリ秒)
+    const HEAD_RANGE = .34;       // マグカップをヘディングする近さ
+    const HEAD_MS = 820;          // ヘディング動作の長さ(ミリ秒)
+    const HEAD_BREAK_COUNT = 3;   // 何回ヘディングしたらマグカップが割れるか
+    const GATHER_SCALE = 1.45;    // 破片がどれくらい1か所に集まったら手紙になるか(マグカップ幅に対する半径)
+    const CRUMPLE_MS = 2200;      // 手紙を抱えて何も書けず、すこしくしゃくしゃになって返す動作の長さ(ミリ秒)
+    const TILT_MAX_X = 115;       // スマホを左右に傾けたとき、存在が動く最大距離(幅390px基準)
+    const TILT_MAX_Y = 120;       // スマホを前後に傾けたとき、存在が動く最大距離(幅390px基準)
+    const TILT_MAX_ROT = 16;      // スマホを傾けたときの存在の最大傾き(度)
+    const WIND_LIFT = 150;        // 息を吹きかけたとき、存在が風で浮き上がる最大距離(幅390px基準)
 
     const stage = document.getElementById('stage');
+    const spaceEl = stage.querySelector('.space');
     const creature = document.getElementById('creature');
     const rig = document.getElementById('rig');
     const goodbye = document.getElementById('goodbye');
+    const apple = document.getElementById('apple');
+    const mark = document.getElementById('mark');
+    const markGlyph = document.getElementById('markGlyph');
+    const mug = document.getElementById('mug');
+    const shardsEl = document.getElementById('shards');
+    const letter = document.getElementById('letter');
+    const windCanvas = document.getElementById('wind');
+    const windCtx = windCanvas.getContext('2d');
+    const bootEl = document.getElementById('boot');
 
-    // door → opening → alive → vanishing → goodbye
-    let state = 'door';
-    let lifeTimer, bornTimer, byeTimer;
+    // boot → door → opening → alive → vanishing → goodbye
+    let state = 'boot';
+    let lifeTimer, bornTimer, fateTimer, byeTimer, appleTimer;
+    let bootPendingTap = false;
+
+    function finishBoot() {
+      if (state !== 'boot') return;
+      bootEl.classList.add('hide');
+      state = 'door';
+      stage.focus();
+    }
+
+    function runBootPermissions(fromTap) {
+      if (state !== 'boot') return;
+      const pTilt = enableTilt(fromTap);
+      const pMotion = enableMotion(fromTap);
+      const pMic = enableMic();
+      Promise.all([pTilt, pMotion, pMic]).then(() => {
+        if (!fromTap && (tilt.needsTap || motion.needsTap)) {
+          bootPendingTap = true;          // iOS Safari 等で自動許可が弾かれた場合のみ、黒画面の1タップで出す
+          return;
+        }
+        finishBoot();
+      });
+    }
+
+    bootEl.addEventListener('click', () => {
+      if (state !== 'boot' || !bootPendingTap) return;
+      bootPendingTap = false;
+      runBootPermissions(true);
+    });
+
+    function resumeAudio() {
+      if (mic.ctx && mic.ctx.state === 'suspended') mic.ctx.resume().catch(() => {});
+    }
 
     function openDoor() {
       if (state !== 'door') return;
+      resumeAudio();
       state = 'opening';
       stage.classList.add('open');
       stage.setAttribute('aria-label', 'ドアが開きました');
@@ -52,6 +179,7 @@
     stage.querySelector('.door').addEventListener('transitionend', e => {
       if (e.propertyName === 'transform' && stage.classList.contains('open')) {
         stage.classList.add('gone');  // ドアが開ききったら、すっと消え始める
+        e.currentTarget.style.pointerEvents = 'none';   // 消えたドアが、奥のものを触れなくしないように
       } else if (e.propertyName === 'opacity' && stage.classList.contains('gone')) {
         spawn();                      // ドアが完全に消えてから、存在が生まれる
       }
@@ -67,12 +195,556 @@
       state = 'alive';
       creature.classList.add('live');
       lifeTimer = setTimeout(vanish, LIFETIME);
+      appleTimer = setTimeout(dropApple, APPLE_DELAY);
+    }
+
+    // ---- スマホの傾き(DeviceOrientation): 傾き・逆さま(重力反転)・伏せ(おやすみ) ----
+    const tilt = { state: 'idle', needsTap: false, x: 0, y: 0, rot: 0, gx: 0, gy: 0, inverted: false, faceDown: false, baseBeta: null, baseGamma: null };
+    const gravDir = () => (state === 'alive' && tilt.inverted) ? -1 : 1;
+
+    function enableTilt(fromTap = false) {
+      if (tilt.state !== 'idle') return Promise.resolve();
+      if (typeof DeviceOrientationEvent === 'undefined') { tilt.state = 'denied'; return Promise.resolve(); }
+      if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+        tilt.state = 'asking';
+        tilt.needsTap = false;
+        return DeviceOrientationEvent.requestPermission()
+          .then(res => {
+            if (res === 'granted') {
+              tilt.state = 'on';
+              window.addEventListener('deviceorientation', onTilt);
+            } else {
+              tilt.state = 'denied';
+            }
+          })
+          .catch(() => {
+            if (!fromTap) { tilt.state = 'idle'; tilt.needsTap = true; }
+            else { tilt.state = 'denied'; }
+          });
+      }
+      tilt.state = 'on';
+      window.addEventListener('deviceorientation', onTilt);
+      return Promise.resolve();
+    }
+
+    function onTilt(e) {
+      if (e.gamma == null || e.beta == null) return;
+      if (tilt.baseBeta === null) {
+        tilt.baseBeta = Math.max(0, Math.min(85, e.beta));
+        tilt.baseGamma = Math.max(-12, Math.min(12, e.gamma));
+      }
+      // 机に伏せる(裏返す)判定
+      const absB = Math.abs(e.beta);
+      const prevDown = tilt.faceDown;
+      if (!tilt.faceDown && absB > 152) tilt.faceDown = true;
+      else if (tilt.faceDown && absB < 135) tilt.faceDown = false;
+      if (tilt.faceDown !== prevDown) {
+        creature.classList.toggle('sleep', tilt.faceDown);
+        if (!tilt.faceDown && state === 'alive') {
+          p.vy = -420; p.dv -= 2.5; run();            // 持ち上げるとふっと起きる
+        } else if (state === 'alive') {
+          run();
+        }
+      }
+
+      // 逆さま判定(重力反転)
+      const prevInv = tilt.inverted;
+      if (tilt.faceDown) tilt.inverted = false;
+      else if (!tilt.inverted && e.beta < -35 && e.beta > -145) tilt.inverted = true;
+      else if (tilt.inverted && (e.beta > -18 || e.beta < -160)) tilt.inverted = false;
+      if (tilt.inverted !== prevInv && state === 'alive') {
+        wakeAllItems();
+        run();
+      }
+
+      const dg = Math.max(-42, Math.min(42, e.gamma - tilt.baseGamma));
+      const db = Math.max(-35, Math.min(35, e.beta - tilt.baseBeta));
+      const gx = tilt.inverted ? -dg : dg;
+      const gy = tilt.inverted ? 0 : db;
+
+      // 微小な手ぶれは無視し、なめらかに追従させる
+      const nx = tilt.faceDown ? 0 : Math.max(-1, Math.min(1, Math.abs(gx) < 2 ? 0 : (gx / 42)));
+      const ny = tilt.faceDown ? 0 : Math.max(-1, Math.min(1, Math.abs(gy) < 2.5 ? 0 : (gy / 35)));
+      tilt.gx += (nx - tilt.gx) * .25;
+      tilt.gy += (ny - tilt.gy) * .25;
+      tilt.x = tilt.gx * TILT_MAX_X;
+      tilt.y = tilt.gy * TILT_MAX_Y;
+      tilt.rot = tilt.gx * TILT_MAX_ROT;
+      if (state === 'alive') {
+        if (!p.drag) run();
+        wakeItemsForTilt();
+      }
+    }
+
+    function wakeAllItems() {
+      if (A.mode === 'rest') { A.mode = 'free'; appleLoop(); }
+      if (M.mode === 'rest') { M.mode = 'free'; markLoop(); }
+      if (G.mode === 'rest') { G.mode = 'free'; mugLoop(); }
+      if (!gathering && shards.length) {
+        for (const sh of shards) { if (sh.rest && !sh.held) sh.rest = false; }
+        shardLoop();
+      }
+      if (L.mode === 'rest') { L.mode = 'free'; letterLoop(); }
+    }
+
+    // 端末が傾いたら、床で静止しているプレゼントも動き出す
+    function wakeItemsForTilt() {
+      const ax = Math.abs(tilt.gx);
+      if (A.mode === 'rest' && ax > .14) { A.mode = 'free'; appleLoop(); }
+      if (M.mode === 'rest' && Math.hypot(tilt.gx, tilt.gy) > .12) { M.mode = 'free'; markLoop(); }
+      if (G.mode === 'rest' && ax > .18) { G.mode = 'free'; mugLoop(); }
+      if (!gathering && shards.length && ax > .16) {
+        let woke = false;
+        for (const sh of shards) { if (sh.rest && !sh.held) { sh.rest = false; woke = true; } }
+        if (woke) shardLoop();
+      }
+      if (L.mode === 'rest' && ax > .14) { L.mode = 'free'; letterLoop(); }
+    }
+
+    // ---- スマホのシェイク検知(DeviceMotion): 振ると存在やプレゼントが跳ね、？⇄！も切り替わる ----
+    const motion = {
+      state: 'idle', needsTap: false,
+      gx: 0, gy: 0, gz: 0, hasG: false,
+      peaks: 0, lastPeak: 0, lastShake: 0
+    };
+
+    function enableMotion(fromTap = false) {
+      if (motion.state !== 'idle') return Promise.resolve();
+      if (typeof DeviceMotionEvent === 'undefined') { motion.state = 'denied'; return Promise.resolve(); }
+      if (typeof DeviceMotionEvent.requestPermission === 'function') {
+        motion.state = 'asking';
+        motion.needsTap = false;
+        return DeviceMotionEvent.requestPermission()
+          .then(res => {
+            if (res === 'granted') {
+              motion.state = 'on';
+              window.addEventListener('devicemotion', onMotion);
+            } else {
+              motion.state = 'denied';
+            }
+          })
+          .catch(() => {
+            if (!fromTap) { motion.state = 'idle'; motion.needsTap = true; }
+            else { motion.state = 'denied'; }
+          });
+      }
+      motion.state = 'on';
+      window.addEventListener('devicemotion', onMotion);
+      return Promise.resolve();
+    }
+
+    function onMotion(e) {
+      if (state !== 'alive') return;
+      let ax = 0, ay = 0, az = 0;
+      const acc = e.acceleration;
+      const accG = e.accelerationIncludingGravity;
+      if (acc && acc.x != null && acc.y != null && acc.z != null) {
+        ax = acc.x; ay = acc.y; az = acc.z;
+      } else if (accG && accG.x != null && accG.y != null && accG.z != null) {
+        if (!motion.hasG) { motion.gx = accG.x; motion.gy = accG.y; motion.gz = accG.z; motion.hasG = true; }
+        motion.gx = motion.gx * .8 + accG.x * .2;
+        motion.gy = motion.gy * .8 + accG.y * .2;
+        motion.gz = motion.gz * .8 + accG.z * .2;
+        ax = accG.x - motion.gx; ay = accG.y - motion.gy; az = accG.z - motion.gz;
+      } else {
+        return;
+      }
+      const mag = Math.hypot(ax, ay, az);
+      const now = performance.now();
+      if (mag > 13.5 && now - motion.lastPeak > 90) {
+        motion.peaks = (now - motion.lastPeak < 550) ? motion.peaks + 1 : 1;
+        motion.lastPeak = now;
+        if (motion.peaks >= 2 && now - motion.lastShake > 700) {
+          motion.lastShake = now;
+          motion.peaks = 0;
+          const dir = Math.abs(ax) > 1.5 ? Math.sign(ax) : (Math.random() < .5 ? -1 : 1);
+          onShake(dir);
+        }
+      }
+    }
+
+    function onShake(dir) {
+      if (state !== 'alive') return;
+      const s = scale(), gd = gravDir();
+      // 存在が大きくぷるんと跳ねる
+      if (!p.drag && !pinch.active) {
+        p.vx += dir * 680;
+        p.vy = -780 * gd;
+        p.dv += 6;
+        run();
+      }
+      // ？⇄！ はスマホを振るだけでも入れ替わる
+      if (M.mode !== 'off' && !mgrab) {
+        markGlyph.textContent = markGlyph.textContent === '？' ? '！' : '？';
+        popMark();
+        M.mode = 'free';
+        M.vx += dir * 320 * s;
+        M.vy -= 260 * gd * s;
+        M.dv += 4;
+        markLoop();
+        scheduleMug();
+      }
+      // 落ちているプレゼントもぽんぽん跳ねる
+      if (A.mode === 'rest' || A.mode === 'free') {
+        A.mode = 'free';
+        A.vy = -520 * gd * s;
+        A.vx += dir * 240 * s;
+        A.dv += 3.5;
+        appleLoop();
+      }
+      if (G.mode === 'rest' || G.mode === 'free') {
+        G.mode = 'free';
+        G.vy = -440 * gd * s;
+        G.vx += dir * 200 * s;
+        G.dv += 3;
+        mugLoop();
+      }
+      if (!gathering && shards.length) {
+        for (const sh of shards) {
+          if (sh.held) continue;
+          sh.rest = false;
+          sh.vy = -(360 + Math.random() * 220) * gd * s;
+          sh.vx += (dir * 180 + (Math.random() - .5) * 260) * s;
+          sh.vr += (Math.random() - .5) * 600;
+        }
+        shardLoop();
+      }
+      if (L.mode === 'rest' || L.mode === 'free') {
+        L.mode = 'free';
+        L.vy = -340 * gd * s;
+        L.vx += dir * 180 * s;
+        L.vr = dir * 180;
+        letterLoop();
+      }
+    }
+
+    // ---- マイク検知(Web Audio API): 息(風)・手拍子/大声(驚く)・やさしい声(嬉しそうに揺れる) ----
+    const wind = { level: 0, spawnAcc: 0 };
+    const mic = { state: 'idle', ctx: null, analyser: null, freq: null, time: null, floor: .08, midFloor: .06, hold: 0, voiceHold: 0, soundCool: 0, raf: 0 };
+    let windParts = [], wraf = 0;
+
+    function resizeWind() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = stage.clientWidth, h = stage.clientHeight;
+      if (!w || !h) return;
+      windCanvas.width = Math.round(w * dpr);
+      windCanvas.height = Math.round(h * dpr);
+      windCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    addEventListener('resize', resizeWind);
+    resizeWind();
+
+    function enableMic() {
+      resumeAudio();
+      if (mic.state !== 'idle') return Promise.resolve();
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { mic.state = 'denied'; return Promise.resolve(); }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) { mic.state = 'denied'; return Promise.resolve(); }
+      mic.state = 'asking';
+      try {
+        if (!mic.ctx) mic.ctx = new AC();
+        resumeAudio();
+      } catch {
+        mic.state = 'denied';
+        return Promise.resolve();
+      }
+      // ノイズ抑制を切らないとスマホが息の風切り音を消してしまうため明示的に false
+      return navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      }).then(stream => {
+        resumeAudio();
+        const src = mic.ctx.createMediaStreamSource(stream);
+        const an = mic.ctx.createAnalyser();
+        an.fftSize = 256;
+        an.smoothingTimeConstant = .6;
+        src.connect(an);
+        mic.analyser = an;
+        mic.freq = new Uint8Array(an.frequencyBinCount);
+        mic.time = new Uint8Array(an.fftSize);
+        mic.state = 'on';
+        startMicLoop();
+      }).catch(() => {
+        mic.state = 'denied';
+      });
+    }
+
+    function startMicLoop() {
+      if (mic.raf) return;
+      let last = performance.now();
+      const step = now => {
+        const dt = Math.min((now - last) / 1000, 1 / 20);
+        last = now;
+        if (mic.analyser && state === 'alive') {
+          mic.analyser.getByteFrequencyData(mic.freq);
+          mic.analyser.getByteTimeDomainData(mic.time);
+          // マイクに息が当たると低域(0〜750Hz)の風圧ノイズが強く出る
+          const sub = mic.freq[0] / 255;
+          const low = (mic.freq[1] + mic.freq[2] + mic.freq[3]) / (3 * 255);
+          const lowEnergy = low * .7 + sub * .3;
+          let sumSq = 0;
+          for (let i = 0; i < mic.time.length; i++) {
+            const v = (mic.time[i] - 128) / 128;
+            sumSq += v * v;
+          }
+          const rms = Math.sqrt(sumSq / mic.time.length);
+          let midSum = 0, voiceSum = 0;
+          for (let i = 5; i <= 26; i++) midSum += mic.freq[i];
+          for (let i = 2; i <= 14; i++) voiceSum += mic.freq[i];
+          const midHigh = midSum / (22 * 255);
+          const voiceBand = voiceSum / (13 * 255);
+
+          const th = Math.max(.24, Math.min(.52, mic.floor + .18));
+          const isBlow = lowEnergy > th && rms > .055;
+          if (!isBlow) {
+            mic.floor = Math.max(.04, Math.min(.36, mic.floor + (lowEnergy - mic.floor) * .02));
+            if (rms < .05) {
+              mic.midFloor = Math.max(.03, Math.min(.28, mic.midFloor + (midHigh - mic.midFloor) * .02));
+            }
+          }
+          mic.hold = isBlow ? Math.min(.25, mic.hold + dt) : Math.max(0, mic.hold - dt * 2.5);
+          let target = 0;
+          if (mic.hold > .055) {
+            const eNorm = Math.min(1, Math.max(0, (lowEnergy - th) / .42));
+            const rNorm = Math.min(1, Math.max(0, (rms - .05) / .25));
+            target = Math.max(.25, eNorm * .7 + rNorm * .3);
+          }
+          const rate = target > wind.level ? 9 : 3.5;
+          wind.level += (target - wind.level) * Math.min(1, dt * rate);
+          if (wind.level < .01 && target === 0) wind.level = 0;
+
+          // 息以外の音への反応(手を叩く/大声 → びくっと驚く、やさしい声 → 嬉しそうに揺れる)
+          if (now > mic.soundCool && wind.level < .12 && !p.drag && !pinch.active && !tilt.faceDown) {
+            const clapTh = Math.max(.24, Math.min(.50, mic.midFloor + .19));
+            const voiceTh = Math.max(.13, Math.min(.34, mic.midFloor + .09));
+            if (midHigh > clapTh && rms > .095 && midHigh > lowEnergy * .55) {
+              mic.soundCool = now + 900;
+              mic.voiceHold = 0;
+              startleCreature();
+            } else if (voiceBand > voiceTh && rms > .032 && rms <= .095) {
+              mic.voiceHold += dt;
+              if (mic.voiceHold > .14) {
+                mic.soundCool = now + 1500;
+                mic.voiceHold = 0;
+                reactVoice();
+              }
+            } else {
+              mic.voiceHold = Math.max(0, mic.voiceHold - dt * 3);
+            }
+          } else {
+            mic.voiceHold = 0;
+          }
+
+          if (wind.level > .02) {
+            run();
+            startWindDraw();
+            const s = scale();
+            // 落ちているプレゼントも重さに応じて風にあおられる
+            if (A.mode === 'rest' || A.mode === 'free') {
+              A.mode = 'free';
+              A.vy = Math.max(-360 * s, A.vy - wind.level * 2900 * s * dt);
+              A.vx += Math.sin(now / 130) * wind.level * 480 * s * dt;
+              appleLoop();
+            }
+            if (M.mode === 'rest' || M.mode === 'free') {
+              M.mode = 'free';
+              M.vy = Math.max(-280 * s, M.vy - wind.level * 900 * s * dt);
+              M.vx += Math.sin(now / 170) * wind.level * 240 * s * dt;
+              markLoop();
+            }
+            if (G.mode === 'rest' || G.mode === 'free') {
+              G.mode = 'free';
+              G.vy = Math.max(-300 * s, G.vy - wind.level * 2750 * s * dt);
+              G.vx += Math.sin(now / 140 + 1) * wind.level * 420 * s * dt;
+              mugLoop();
+            }
+            if (!gathering && shards.length) {
+              for (const sh of shards) {
+                if (sh.held) continue;
+                sh.rest = false;
+                sh.vy = Math.max(-(sh.chip ? 480 : 340) * s, sh.vy - wind.level * (sh.chip ? 3400 : 2850) * s * dt);
+                sh.vx += Math.sin(now / 115 + sh.ox) * wind.level * (sh.chip ? 520 : 360) * s * dt;
+                sh.vr += Math.sin(now / 95 + sh.oy) * wind.level * (sh.chip ? 700 : 320) * dt;
+              }
+              shardLoop();
+            }
+            if (L.mode === 'rest' || L.mode === 'free') {
+              L.mode = 'free';
+              L.vy = Math.max(-340 * s, L.vy - wind.level * 1350 * s * dt);
+              L.vx += Math.sin(now / 150) * wind.level * 280 * s * dt;
+              letterLoop();
+            }
+          }
+        } else {
+          wind.level = Math.max(0, wind.level - dt * 4);
+        }
+        mic.raf = requestAnimationFrame(step);
+      };
+      mic.raf = requestAnimationFrame(step);
+    }
+
+    function startWindDraw() {
+      if (wraf) return;
+      let last = performance.now();
+      const step = now => {
+        const dt = Math.min((now - last) / 1000, 1 / 30);
+        last = now;
+        const W = stage.clientWidth, H = stage.clientHeight, s = scale();
+        if (windCanvas.width === 0 && W > 0) resizeWind();
+        windCtx.clearRect(0, 0, W, H);
+
+        // 下から上へ吹き抜ける風の線と小さな粒を生成
+        if (state === 'alive' && wind.level > .04) {
+          wind.spawnAcc += dt * (10 + wind.level * 26);
+          while (wind.spawnAcc >= 1) {
+            wind.spawnAcc -= 1;
+            const isMote = Math.random() < .32;
+            const x = W * (.06 + Math.random() * .88);
+            const y = H * (.76 + Math.random() * .28);
+            const sp = (440 + Math.random() * 440) * (.55 + wind.level * .85) * s;
+            if (isMote) {
+              windParts.push({
+                mote: true, x, y,
+                vx: (Math.random() - .5) * 70 * s, vy: -sp * .75,
+                r: (1.2 + Math.random() * 1.6) * s,
+                life: 0, maxLife: .75 + Math.random() * .55,
+                phase: Math.random() * Math.PI * 2,
+                alpha: .2 + wind.level * .25
+              });
+            } else {
+              windParts.push({
+                mote: false, x, y, pts: [{ x, y }],
+                vx: (Math.random() - .5) * 80 * s, vy: -sp,
+                amp: (16 + Math.random() * 26) * s,
+                freq: 4 + Math.random() * 4,
+                phase: Math.random() * Math.PI * 2,
+                lw: (1 + Math.random() * 1.1) * s,
+                life: 0, maxLife: .55 + Math.random() * .4,
+                alpha: .16 + wind.level * .26
+              });
+            }
+          }
+        }
+
+        const next = [];
+        for (const pt of windParts) {
+          pt.life += dt;
+          if (pt.life >= pt.maxLife || pt.y < -40 * s) continue;
+          const t = pt.life / pt.maxLife;
+          const fade = Math.sin(t * Math.PI);
+          pt.phase += dt * (pt.freq || 5);
+          if (pt.mote) {
+            pt.x += (pt.vx + Math.sin(pt.phase) * 45 * s) * dt;
+            pt.y += pt.vy * dt;
+            windCtx.fillStyle = `rgba(75,75,75,${(pt.alpha * fade).toFixed(3)})`;
+            windCtx.beginPath();
+            windCtx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+            windCtx.fill();
+          } else {
+            pt.x += (pt.vx + Math.sin(pt.phase) * pt.amp * 2.2) * dt;
+            pt.y += pt.vy * dt;
+            pt.pts.push({ x: pt.x, y: pt.y });
+            if (pt.pts.length > 9) pt.pts.shift();
+            if (pt.pts.length > 1) {
+              windCtx.strokeStyle = `rgba(75,75,75,${(pt.alpha * fade).toFixed(3)})`;
+              windCtx.lineWidth = pt.lw;
+              windCtx.lineCap = 'round';
+              windCtx.lineJoin = 'round';
+              windCtx.beginPath();
+              windCtx.moveTo(pt.pts[0].x, pt.pts[0].y);
+              for (let i = 1; i < pt.pts.length; i++) windCtx.lineTo(pt.pts[i].x, pt.pts[i].y);
+              windCtx.stroke();
+            }
+          }
+          next.push(pt);
+        }
+        windParts = next;
+        wraf = (windParts.length > 0 || (state === 'alive' && wind.level > .04))
+          ? requestAnimationFrame(step) : 0;
+      };
+      wraf = requestAnimationFrame(step);
     }
 
     // ---- ふれあい: ばね仕掛けで動く(単位は幅390pxの試作と同じ) ----
-    const p = { x: 0, y: 0, vx: 0, vy: 0, d: 0, dv: 0, rot: 0, drag: false, hold: false, tx: 0, ty: 0 };
-    let raf = 0, g = null;
+    const p = {
+      x: 0, y: 0, vx: 0, vy: 0, d: 0, dv: 0, rot: 0,
+      zoom: 1, zv: 0, pinchX: 1, pinchY: 1,
+      drag: false, hold: false, pet: false, tx: 0, ty: 0
+    };
+    const attend = { x: 0, y: 0, until: 0 };
+    const pinch = { active: false, startDist: 1, startDx: 1, startDy: 1, startZoom: 1 };
+    const activePointers = new Map();
+    let raf = 0, g = null, tapTrack = null;
     const scale = () => stage.clientWidth / 390;
+
+    // 音への反応: 手拍子・大声でびくっと驚く / やさしい声で嬉しそうに揺れる
+    function startleCreature() {
+      if (state !== 'alive') return;
+      const s = scale(), ch = creature.offsetHeight;
+      const cx = stage.clientWidth / 2 + p.x * s;
+      const cy = parseFloat(getComputedStyle(creature).top) + p.y * s - ch * .38;
+      p.vy = -940;
+      p.vx += (Math.random() - .5) * 320;
+      p.dv -= 4.2;
+      spawnImpact(cx, cy, false);
+      run();
+    }
+
+    function reactVoice() {
+      if (state !== 'alive') return;
+      const s = scale(), cw = creature.offsetWidth, ch = creature.offsetHeight;
+      const cx = stage.clientWidth / 2 + p.x * s;
+      const cy = parseFloat(getComputedStyle(creature).top) + p.y * s;
+      p.vy = -340;
+      p.vx += (Math.random() - .5) * 180;
+      p.dv += 2.6;
+      spawnPetSpark(cx + (Math.random() - .5) * cw * .5, cy - ch * .28);
+      run();
+    }
+
+    // なでたとき・声に反応したときの小さな白い粒
+    function spawnPetSpark(x, y) {
+      const el = document.createElement('i');
+      el.className = 'pet-spark';
+      spaceEl.appendChild(el);
+      const s = scale(), dx = (Math.random() - .5) * 28 * s, dy = -(24 + Math.random() * 24) * s;
+      const anim = el.animate([
+        { opacity: 0, transform: `translate(${x}px,${y}px) translate(-50%,-50%) scale(.4)` },
+        { opacity: .85, transform: `translate(${x + dx * .4}px,${y + dy * .4}px) translate(-50%,-50%) scale(1)`, offset: .35 },
+        { opacity: 0, transform: `translate(${x + dx}px,${y + dy}px) translate(-50%,-50%) scale(.5)` }
+      ], { duration: 680, easing: 'ease-out' });
+      anim.onfinish = () => el.remove();
+    }
+
+    // 空白をタップしたときの波紋と、そっちを気にして寄る動き
+    function spawnTapRing(x, y) {
+      const el = document.createElement('i');
+      el.className = 'tap-ring';
+      spaceEl.appendChild(el);
+      const anim = el.animate([
+        { opacity: .65, transform: `translate(${x}px,${y}px) translate(-50%,-50%) scale(.5)` },
+        { opacity: 0, transform: `translate(${x}px,${y}px) translate(-50%,-50%) scale(3.4)` }
+      ], { duration: 540, easing: 'ease-out' });
+      anim.onfinish = () => el.remove();
+    }
+
+    function noticeTap(x, y) {
+      if (state !== 'alive') return;
+      spawnTapRing(x, y);
+      if (p.drag || pinch.active || tilt.faceDown) return;
+      const s = scale();
+      const baseX = stage.clientWidth / 2;
+      const baseY = parseFloat(getComputedStyle(creature).top);
+      const dx = (x - (baseX + p.x * s)) / s;
+      const dy = (y - (baseY + p.y * s)) / s;
+      const tx = (x - baseX) / s, ty = (y - baseY) / s;
+      attend.x = Math.max(-95, Math.min(95, tx * .42));
+      attend.y = Math.max(-90, Math.min(90, ty * .35));
+      attend.until = performance.now() + 1800;
+      p.vx += Math.max(-420, Math.min(420, dx * 2.4));
+      p.vy += Math.max(-460, Math.min(140, dy * 1.1 - 220));
+      p.dv += 2.2;
+      run();
+    }
 
     function run() {
       if (raf) return;
@@ -80,21 +752,54 @@
       const step = now => {
         const dt = Math.min((now - last) / 1000, 1 / 30);
         last = now;
-        const TX = p.drag ? p.tx : 0, TY = p.drag ? p.ty : 0;
+        const alive = state === 'alive';
+        const useTilt = alive && !p.drag;
+        const useWind = alive && !p.drag && !tilt.faceDown && wind.level > .02;
+        const hasAttend = alive && !p.drag && !tilt.faceDown && now < attend.until;
+        if (!hasAttend) {
+          attend.x += (0 - attend.x) * Math.min(1, dt * 4);
+          attend.y += (0 - attend.y) * Math.min(1, dt * 4);
+          if (Math.abs(attend.x) < .2) attend.x = 0;
+          if (Math.abs(attend.y) < .2) attend.y = 0;
+        }
+        const invY = (alive && tilt.inverted) ? -210 : 0;
+        const TX = p.drag ? p.tx : (useTilt ? tilt.x : 0) + attend.x;
+        const TY = p.drag ? p.ty : (useTilt ? tilt.y : 0) + invY + attend.y - (useWind ? wind.level * WIND_LIFT : 0);
         const K = p.drag ? 260 : 90, C = p.drag ? 22 : 7;       // ついてくる強さ / 揺れの収まりやすさ
         p.vx += (-K * (p.x - TX) - C * p.vx) * dt;
         p.vy += (-K * (p.y - TY) - C * p.vy) * dt;
+        if (useWind) {                                           // 風にあおられてふわりと揺れる
+          p.vx += (Math.sin(now / 120) * 520 + Math.cos(now / 73) * 260) * wind.level * dt;
+          p.vy += Math.sin(now / 95) * 240 * wind.level * dt;
+        }
         if (p.hold) p.x += (Math.random() - .5) * 1.4;           // 長押し中はぶるぶる
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        p.dv += (-260 * (p.d - (p.hold ? .4 : 0)) - 14 * p.dv) * dt;   // つぶれ具合
+        const dTarget = p.hold ? .4 : (p.pet ? .16 : (alive && tilt.faceDown ? .22 : (useWind ? -wind.level * .14 : 0)));
+        p.dv += (-260 * (p.d - dTarget) - 14 * p.dv) * dt;       // つぶれ具合
         p.d = Math.max(-.35, Math.min(.45, p.d + p.dv * dt));
-        p.rot += (Math.max(-12, Math.min(12, p.vx / 50)) - p.rot) * Math.min(1, dt * 10);
-        const rest = !p.drag && !p.hold && Math.abs(p.x) < .3 && Math.abs(p.y) < .3 &&
-          Math.abs(p.vx) < 2 && Math.abs(p.vy) < 2 && Math.abs(p.d) < .003 && Math.abs(p.dv) < .05;
-        if (rest) Object.assign(p, { x: 0, y: 0, vx: 0, vy: 0, d: 0, dv: 0, rot: 0 });
+        if (!pinch.active) {                                     // ピンチを離すとぼよんと元の大きさへ戻る
+          p.zv += (-55 * (p.zoom - 1) - 5.5 * p.zv) * dt;
+          p.zoom = Math.max(.45, Math.min(1.8, p.zoom + p.zv * dt));
+          p.pinchX += (1 - p.pinchX) * Math.min(1, dt * 10);
+          p.pinchY += (1 - p.pinchY) * Math.min(1, dt * 10);
+        }
+        const baseRot = useTilt ? tilt.rot : 0;
+        const targetRot = Math.max(-24, Math.min(24, p.vx / 50 + baseRot));
+        p.rot += (targetRot - p.rot) * Math.min(1, dt * 10);
+        const rest = !p.drag && !p.hold && !p.pet && !pinch.active && !useWind && !hasAttend &&
+                     Math.abs(attend.x) < .2 && Math.abs(attend.y) < .2 &&
+                     Math.abs(p.x - TX) < .3 && Math.abs(p.y - TY) < .3 &&
+                     Math.abs(p.vx) < 2 && Math.abs(p.vy) < 2 &&
+                     Math.abs(p.d - dTarget) < .003 && Math.abs(p.dv) < .05 &&
+                     Math.abs(p.zoom - 1) < .004 && Math.abs(p.zv) < .02 &&
+                     Math.abs(p.pinchX - 1) < .004 && Math.abs(p.pinchY - 1) < .004 &&
+                     Math.abs(p.rot - baseRot) < .1;
+        if (rest) Object.assign(p, { x: TX, y: TY, vx: 0, vy: 0, d: dTarget, dv: 0, rot: baseRot, zoom: 1, zv: 0, pinchX: 1, pinchY: 1 });
         const ax = Math.min(Math.abs(p.vx) / 3500, .2), ay = Math.min(Math.abs(p.vy) / 3500, .2);
-        const sy = 1 - .5 * p.d + ay - ax * .4, sx = 1 + .35 * p.d + ax - ay * .4, s = scale();
+        const sy = (1 - .5 * p.d + ay - ax * .4) * p.zoom * p.pinchY;
+        const sx = (1 + .35 * p.d + ax - ay * .4) * p.zoom * p.pinchX;
+        const s = scale();
         rig.style.transform = `translate(${p.x * s}px,${p.y * s}px) scale(${sx},${sy}) rotate(${p.rot}deg)`;
         raf = rest ? 0 : requestAnimationFrame(step);
       };
@@ -102,17 +807,51 @@
     }
 
     creature.addEventListener('pointerdown', e => {
-      if (state !== 'alive') return;
+      if (state !== 'alive' || pinch.active) return;
+      resumeAudio();
       creature.setPointerCapture(e.pointerId);
-      g = { sx: e.clientX, sy: e.clientY, moved: false, held: false };
+      g = {
+        id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: p.x, oy: p.y,
+        moved: false, held: false, petting: false,
+        lastX: e.clientX, prevX: e.clientX, petDir: 0, petCount: 0, lastSpark: 0
+      };
       g.timer = setTimeout(() => {                 // 動かさず押し続ける
-        if (g && !g.moved) { g.held = true; p.hold = true; run(); }
+        if (g && !g.moved && !g.petting) { g.held = true; p.hold = true; run(); }
       }, 380);
     });
 
     creature.addEventListener('pointermove', e => {
-      if (!g) return;
+      if (!g || g.id !== e.pointerId || pinch.active) return;
       const s = scale(), dx = (e.clientX - g.sx) / s, dy = (e.clientY - g.sy) / s;
+      const moveDx = e.clientX - g.prevX;
+      g.prevX = e.clientX;
+      // 左右に往復してこする動きを検知 → なでる(petting)
+      const stepDx = e.clientX - g.lastX;
+      if (Math.abs(stepDx) > 10 * s) {
+        const dir = Math.sign(stepDx);
+        if (g.petDir && dir !== g.petDir) g.petCount++;
+        g.petDir = dir;
+        g.lastX = e.clientX;
+        if (!g.petting && g.petCount >= 2 && Math.abs(dy) < 75) {
+          g.petting = true;
+          clearTimeout(g.timer);
+          p.hold = false;
+          p.drag = false;
+          p.pet = true;
+          run();
+        }
+      }
+      if (g.petting) {
+        p.vx += Math.max(-180, Math.min(180, moveDx * 12));
+        const now = performance.now();
+        if (Math.abs(moveDx) > 2 && now - g.lastSpark > 220) {
+          g.lastSpark = now;
+          const sr = stage.getBoundingClientRect();
+          spawnPetSpark(e.clientX - sr.left, e.clientY - sr.top - 12 * s);
+        }
+        run();
+        return;
+      }
       if (!g.moved && !g.held && Math.hypot(dx, dy) > 8) {
         g.moved = true;
         clearTimeout(g.timer);
@@ -120,22 +859,24 @@
         run();
       }
       if (g.moved) {                               // 指についてくる(動ける範囲は試作と同じ)
-        p.tx = Math.max(-120, Math.min(120, dx));
-        p.ty = Math.max(-347, Math.min(347, dy));
+        p.tx = Math.max(-120, Math.min(120, g.ox + dx));
+        p.ty = Math.max(-347, Math.min(347, g.oy + dy));
       }
     });
 
     function release(e) {
-      if (!g) return;
+      if (!g || g.id !== e.pointerId) return;
       clearTimeout(g.timer);
       const q = g; g = null;
-      p.hold = false; p.drag = false;
-      if (q.moved) {
-        p.dv += Math.min(Math.hypot(p.x, p.y) / 100, 3);          // 離すとぷるんと戻る
+      p.hold = false; p.drag = false; p.pet = false;
+      if (q.petting) {
+        p.dv += 2.2; p.vy -= 220;                                   // なで終わると嬉しそうに小さく跳ねる
+      } else if (q.moved) {
+        p.dv += Math.min(Math.hypot(p.x - tilt.x, p.y - tilt.y) / 100, 3);  // 離すとぷるんと戻る
       } else if (q.held) {
         p.vy = -1300; p.vx = (Math.random() - .5) * 300; p.dv += 8;  // 長押しを離すとジャンプ
       } else if (e.type === 'pointerup') {
-        const r = creature.getBoundingClientRect();                // つつくと、反対側へはねる
+        const r = rig.getBoundingClientRect();                     // つつくと、反対側へはねる
         const rx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (r.width / 2)));
         const ry = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / (r.height / 2)));
         p.vx = -rx * 1100; p.vy = -ry * 900 - 700; p.dv += 5;
@@ -145,65 +886,1060 @@
     creature.addEventListener('pointerup', release);
     creature.addEventListener('pointercancel', release);
 
-    // ---- 消える: ふっと消えて、毛のかたまりと煙の丸が残る ----
-    function vanish() {
+    // ---- 2本指ピンチ(つまむ・広げる) & 空白タップ(存在が気にして寄ってくる) ----
+    stage.addEventListener('pointerdown', e => {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (state !== 'alive') return;
+      if (activePointers.size === 2 && !grab && !mgrab && !ggrab && !sgrab && !lgrab) {
+        if (g) { clearTimeout(g.timer); g = null; }
+        p.drag = p.hold = p.pet = false;
+        tapTrack = null;
+        const [a, b] = [...activePointers.values()];
+        pinch.active = true;
+        pinch.startDist = Math.max(20, Math.hypot(b.x - a.x, b.y - a.y));
+        pinch.startDx = Math.max(24, Math.abs(b.x - a.x));
+        pinch.startDy = Math.max(24, Math.abs(b.y - a.y));
+        pinch.startZoom = p.zoom;
+        run();
+      } else if (activePointers.size === 1 && (e.target === stage || e.target === spaceEl)) {
+        tapTrack = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      }
+    });
+
+    stage.addEventListener('pointermove', e => {
+      const pt = activePointers.get(e.pointerId);
+      if (pt) { pt.x = e.clientX; pt.y = e.clientY; }
+      if (pinch.active && activePointers.size >= 2) {
+        const [a, b] = [...activePointers.values()];
+        const dist = Math.hypot(b.x - a.x, b.y - a.y);
+        const dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y);
+        p.zoom = Math.max(.52, Math.min(1.65, pinch.startZoom * (dist / pinch.startDist)));
+        const rx = Math.max(.75, Math.min(1.35, (dx + 30) / (pinch.startDx + 30)));
+        const ry = Math.max(.75, Math.min(1.35, (dy + 30) / (pinch.startDy + 30)));
+        const avg = Math.sqrt(rx * ry) || 1;
+        p.pinchX = Math.max(.78, Math.min(1.28, rx / avg));
+        p.pinchY = Math.max(.78, Math.min(1.28, ry / avg));
+        p.zv = 0;
+        run();
+      }
+      if (tapTrack && tapTrack.id === e.pointerId && Math.hypot(e.clientX - tapTrack.x, e.clientY - tapTrack.y) > 14) {
+        tapTrack = null;
+      }
+    });
+
+    function stagePointerEnd(e) {
+      activePointers.delete(e.pointerId);
+      if (pinch.active && activePointers.size < 2) {
+        pinch.active = false;
+        p.zv += (1 - p.zoom) * 3;
+        run();
+      }
+      if (e.type === 'pointerup' && tapTrack && tapTrack.id === e.pointerId && state === 'alive' && !pinch.active) {
+        const sr = stage.getBoundingClientRect();
+        noticeTap(e.clientX - sr.left, e.clientY - sr.top);
+      }
+      if (tapTrack && tapTrack.id === e.pointerId) tapTrack = null;
+    }
+    stage.addEventListener('pointerup', stagePointerEnd);
+    stage.addEventListener('pointercancel', stagePointerEnd);
+
+    // ---- りんご: 存在と同じ、ばね仕掛けで動く ----
+    // 落ちる(重力・バウンド・ぷるん) / 持つ(指にばねでついてくる・傾く) / 離す(放り投げられて落ちる)
+    const A = { mode: 'off', x: 0, y: 0, vx: 0, vy: 0, rot: 0, d: 0, dv: 0, tx: 0, ty: 0 };   // mode: off/free/held/rest/eaten
+    let araf = 0, grab = null;
+
+    // 落ちて止まる床の位置(CSSの --apple-x / --apple-y)
+    function restPos() {
+      const cs = getComputedStyle(document.documentElement);
+      return { x: stage.clientWidth * parseFloat(cs.getPropertyValue('--apple-x')) / 100,
+               y: stage.clientHeight * parseFloat(cs.getPropertyValue('--apple-y')) / 100 };
+    }
+
+    function drawApple() {
+      const ax = Math.min(Math.abs(A.vx) / 3500, .2), ay = Math.min(Math.abs(A.vy) / 3500, .2);
+      const sy = 1 - .5 * A.d + ay - ax * .4, sx = 1 + .35 * A.d + ax - ay * .4;
+      apple.style.transform = `translate(${A.x}px,${A.y}px) translate(-50%,-50%) rotate(${A.rot}deg) scale(${sx},${sy})`;
+    }
+
+    function dropApple() {
+      if (state !== 'alive') return;
+      Object.assign(A, { mode: 'free', x: restPos().x, y: -apple.offsetHeight, vx: 0, vy: 0, rot: 0, d: 0, dv: 0 });
+      apple.classList.add('on');
+      drawApple(); appleLoop();
+    }
+
+    function appleLoop() {
+      if (araf) return;
+      let last = performance.now();
+      const step = now => {
+        const dt = Math.min((now - last) / 1000, 1 / 30);
+        last = now;
+        const s = scale(), R = restPos(), W = stage.clientWidth, H = stage.clientHeight, gd = gravDir(), ceilY = H * .14;
+        if (A.mode === 'held') {                                   // 指についてくる(存在のドラッグと同じ強さ)
+          A.vx += (-260 * (A.x - A.tx) - 22 * A.vx) * dt;
+          A.vy += (-260 * (A.y - A.ty) - 22 * A.vy) * dt;
+        } else if (A.mode === 'free') {
+          A.vy += 2600 * gd * s * dt;                              // 重力(逆さま時は上向き)
+          if (state === 'alive' && Math.abs(tilt.gx) > .14) A.vx += tilt.gx * 1650 * s * dt;  // 傾きで転がる
+        }
+        if (A.mode === 'held' || A.mode === 'free') { A.x += A.vx * dt; A.y += A.vy * dt; }
+        if (A.mode === 'free') {
+          if (A.x < W * .08) { A.x = W * .08; A.vx = Math.abs(A.vx) * .45; }
+          if (A.x > W * .92) { A.x = W * .92; A.vx = -Math.abs(A.vx) * .45; }
+          if (gd === 1) {
+            if (A.y < H * .08) { A.y = H * .08; A.vy = Math.max(0, A.vy); }
+            if (A.y > R.y) {                                       // 床にぶつかる: はねて、ぷるんとつぶれる
+              A.y = R.y;
+              const sp = A.vy;
+              if (sp > 200 * s) {
+                A.vy = -sp * .3; A.dv += Math.min(sp / (450 * s), 5); A.vx *= .6;
+              } else {
+                A.vy = 0; A.vx *= Math.max(0, 1 - 3.2 * dt);
+              }
+            }
+          } else {
+            if (A.y > R.y) { A.y = R.y; A.vy = Math.min(0, A.vy); }
+            if (A.y < ceilY) {                                     // 逆さま時は天井にぶつかる
+              A.y = ceilY;
+              const sp = -A.vy;
+              if (sp > 200 * s) {
+                A.vy = sp * .3; A.dv += Math.min(sp / (450 * s), 5); A.vx *= .6;
+              } else {
+                A.vy = 0; A.vx *= Math.max(0, 1 - 3.2 * dt);
+              }
+            }
+          }
+        }
+        A.dv += (-260 * A.d - 14 * A.dv) * dt;                      // つぶれ具合(存在と同じばね)
+        A.d = Math.max(-.35, Math.min(.45, A.d + A.dv * dt));
+        A.rot += (Math.max(-18, Math.min(18, A.vx / 45)) - A.rot) * Math.min(1, dt * 10);
+        const calm = Math.abs(tilt.gx) <= .14 && wind.level <= .02;
+        const landed = gd === 1 ? (A.y >= R.y - .3) : (A.y <= ceilY + .3);
+        if (A.mode === 'free' && calm && landed && Math.abs(A.vy) < 2 && Math.abs(A.vx) < 2 &&
+            Math.abs(A.d) < .003 && Math.abs(A.dv) < .05) {
+          Object.assign(A, { mode: 'rest', y: gd === 1 ? R.y : ceilY, vx: 0, vy: 0, rot: 0, d: 0, dv: 0 });
+        }
+        drawApple();
+        if (A.mode === 'held' && state === 'alive' && nearCreature(A.x, A.y)) { eat(); araf = 0; return; }
+        araf = (A.mode === 'rest' || A.mode === 'eaten' || A.mode === 'off') ? 0 : requestAnimationFrame(step);
+      };
+      araf = requestAnimationFrame(step);
+    }
+
+    apple.addEventListener('pointerdown', e => {
+      if (state !== 'alive' || (A.mode !== 'free' && A.mode !== 'rest')) return;
+      apple.setPointerCapture(e.pointerId);
+      const sr = stage.getBoundingClientRect();
+      grab = { dx: e.clientX - sr.left - A.x, dy: e.clientY - sr.top - A.y };
+      A.tx = A.x; A.ty = A.y; A.mode = 'held';
+      apple.classList.add('held');
+      appleLoop();
+    });
+    apple.addEventListener('pointermove', e => {
+      if (!grab || A.mode !== 'held') return;
+      const sr = stage.getBoundingClientRect(), R = restPos();
+      A.tx = Math.max(0, Math.min(sr.width, e.clientX - sr.left - grab.dx));
+      A.ty = Math.max(0, Math.min(R.y, e.clientY - sr.top - grab.dy));   // 床より下には引っぱれない
+    });
+    const letGo = () => {
+      grab = null; apple.classList.remove('held');
+      if (A.mode === 'held') { A.mode = 'free'; appleLoop(); }          // 離すと、勢いのまま放り出されて落ちる
+    };
+    apple.addEventListener('pointerup', letGo);
+    apple.addEventListener('pointercancel', letGo);
+
+    // 存在の体の中心あたり(楕円)にアイテムが入ったら「近い」(傾きによる移動も反映)
+    function nearCreature(x, y) {
+      const cw = creature.offsetWidth, ch = creature.offsetHeight, s = scale();
+      const cx = stage.clientWidth / 2 + p.x * s;
+      const cy = parseFloat(getComputedStyle(creature).top) + p.y * s;
+      const dx = (x - cx) / (cw * EAT_RANGE), dy = (y - cy) / (ch * EAT_RANGE);
+      return dx * dx + dy * dy < 1;
+    }
+
+    // 食べる: しゃがむ → ジャンプ → りんごに覆いかぶさる → しっかりもぐもぐ → ごくん → ぴょんと戻る
+    function eat() {
+      state = 'busy';
+      grab = null;
+      const x = A.x, y = A.y;
+      Object.assign(A, { mode: 'eaten', vx: 0, vy: 0, rot: 0, d: 0, dv: 0 });
+      drawApple();
+      apple.classList.remove('held');
+      apple.classList.add('behind');                              // 覆いかぶさるので、存在の後ろに回す
+      const ch = creature.offsetHeight, cy = parseFloat(getComputedStyle(creature).top), s = scale();
+      const ox = p.x * s, oy = p.y * s;
+      const ground = cy + .35 * ch;                               // 足元(rigの支点)
+      const tx = x - stage.clientWidth / 2;
+      const ty = (y + EAT_LAND * ch) - ground;                    // りんごが体の中心に来る高さ
+      const hop = Math.min(ty, oy) - ch * .4;
+      const kf = [];
+      const f = (t, px, py, sx, sy, rot = 0) => kf.push({
+        offset: t, easing: 'ease-in-out',
+        transform: `translate(${px}px,${py}px) rotate(${rot}deg) scale(${sx},${sy})`
+      });
+      f(0, ox, oy, 1, 1, p.rot);
+      f(.07, ox, oy, 1.12, .8);                                   // しゃがむ
+      f(.2, (ox + tx) * .5, hop, .88, 1.2);                       // ジャンプ
+      f(.28, tx, ty, 1.32, .66);                                  // 覆いかぶさる(りんごが隠れる)
+      for (let i = 0; i < 6; i++) {                               // もぐもぐ
+        const t = .34 + i * .075;
+        f(t, tx, ty, 1.22, .78, i % 2 ? 1.5 : -1.5);
+        f(t + .0375, tx, ty, 1.32, .68, i % 2 ? -1.5 : 1.5);
+      }
+      f(.8, tx, ty, 1.1, .95);                                    // ごくん
+      f(.86, tx, ty, 1.02, 1.1);
+      f(.93, tx * .4, hop * .35, .95, 1.08);                      // ぴょんと戻る
+      f(1, 0, 0, 1, 1);
+      const anim = rig.animate(kf, { duration: EAT_MS });
+      setTimeout(() => { apple.style.visibility = 'hidden'; }, EAT_MS * .3);   // 覆いかぶさりきったら、りんごは見えなくなる
+      anim.onfinish = () => {
+        if (state !== 'busy') return;
+        state = 'alive'; p.dv += 4; run();
+        markTimer = setTimeout(showMark, MARK_DELAY);      // 数秒後に？が現れる
+      };
+    }
+
+    // ---- ？と！: りんごと同じ、ばね仕掛けで触れる。振ると ？⇄！ が入れかわる ----
+    const M = { mode: 'off', x: 0, y: 0, vx: 0, vy: 0, rot: 0, d: 0, dv: 0, tx: 0, ty: 0 };   // mode: off/free/held/rest
+    let mraf = 0, mgrab = null, shk = null, markTimer, mugTimer;
+
+    function scheduleMug() {
+      clearTimeout(mugTimer);
+      if (state === 'alive' && !mgrab && M.mode !== 'off' && markGlyph.textContent === '！') {
+        mugTimer = setTimeout(turnToMug, MUG_DELAY);
+      }
+    }
+
+    function turnToMug() {
+      if (state !== 'alive' || mgrab || M.mode === 'off' || markGlyph.textContent !== '！') return;
+      M.mode = 'off';
+      cancelAnimationFrame(mraf); mraf = 0;
+      mgrab = null; shk = null;
+      mark.classList.remove('on', 'held');
+      const s = scale(), W = stage.clientWidth, R = restPos();
+      const x = Math.max(W * .08, Math.min(W * .92, M.x));
+      const y = Math.min(M.y, R.y);
+      Object.assign(G, { mode: 'free', x, y, vx: 0, vy: -120 * s, rot: 0, d: 0, dv: 3, tx: x, ty: y, touched: false, hits: 0 });
+      mug.removeAttribute('data-cracks');
+      mug.classList.remove('broken', 'held');
+      mug.classList.add('on');
+      drawMug();
+      mugLoop();
+    }
+
+    function drawMark() {
+      const ax = Math.min(Math.abs(M.vx) / 3500, .2), ay = Math.min(Math.abs(M.vy) / 3500, .2);
+      const sy = 1 - .5 * M.d + ay - ax * .4, sx = 1 + .35 * M.d + ax - ay * .4;
+      mark.style.transform = `translate(${M.x}px,${M.y}px) translate(-50%,-50%) rotate(${M.rot}deg) scale(${sx},${sy})`;
+    }
+    const popMark = () => markGlyph.animate(
+      [{ transform: 'scale(0)' }, { transform: 'scale(1.3)', offset: .6 }, { transform: 'scale(1)' }],
+      { duration: 450, easing: 'ease-out' });
+
+    // 画面のどこかに、ふっと現れる(存在の体の上は避ける)
+    function showMark() {
+      if (state !== 'alive') return;
+      const W = stage.clientWidth, H = stage.clientHeight;
+      const cw = creature.offsetWidth, ch = creature.offsetHeight, cy = parseFloat(getComputedStyle(creature).top);
+      let x, y, n = 0;
+      do {
+        x = W * (.15 + Math.random() * .7); y = H * (.12 + Math.random() * .7);
+      } while (n++ < 30 && Math.pow((x - W / 2) / (cw * .7), 2) + Math.pow((y - cy) / (ch * .7), 2) < 1);
+      Object.assign(M, { mode: 'rest', x, y, vx: 0, vy: 0, rot: 0, d: 0, dv: 0 });
+      mark.classList.add('on');
+      drawMark(); popMark();
+    }
+
+    function markLoop() {
+      if (mraf) return;
+      let last = performance.now();
+      const step = now => {
+        const dt = Math.min((now - last) / 1000, 1 / 30);
+        last = now;
+        const s = scale(), W = stage.clientWidth, H = stage.clientHeight, floor = H * .94;
+        if (M.mode === 'held') {                                  // 指についてくる(存在・りんごと同じ強さ)
+          M.vx += (-260 * (M.x - M.tx) - 22 * M.vx) * dt;
+          M.vy += (-260 * (M.y - M.ty) - 22 * M.vy) * dt;
+        } else if (M.mode === 'free') {
+          M.vy += MARK_GRAVITY * s * dt;
+          if (state === 'alive' && Math.hypot(tilt.gx, tilt.gy) > .12) {
+            M.vx += tilt.gx * 560 * s * dt;
+            M.vy += tilt.gy * 560 * s * dt;
+          }
+          const k = Math.max(0, 1 - 2.5 * dt);                    // 空気抵抗(勢いがだんだん収まる)
+          M.vx *= k; if (!MARK_GRAVITY) M.vy *= k;
+        }
+        if (M.mode === 'held' || M.mode === 'free') { M.x += M.vx * dt; M.y += M.vy * dt; }
+        if (M.mode === 'free') {                                  // 画面の端ではね返る
+          if (M.x < W * .06) { M.x = W * .06; M.vx = Math.abs(M.vx) * .5; M.dv += 1.5; }
+          if (M.x > W * .94) { M.x = W * .94; M.vx = -Math.abs(M.vx) * .5; M.dv += 1.5; }
+          if (M.y < H * .04) { M.y = H * .04; M.vy = Math.abs(M.vy) * .5; M.dv += 1.5; }
+          if (M.y > floor) {
+            M.y = floor;
+            const sp = M.vy;
+            if (sp > 200 * s) { M.vy = -sp * .3; M.dv += Math.min(sp / (450 * s), 5); } else M.vy = 0;
+          }
+        }
+        M.dv += (-260 * M.d - 14 * M.dv) * dt;
+        M.d = Math.max(-.35, Math.min(.45, M.d + M.dv * dt));
+        M.rot += (Math.max(-12, Math.min(12, M.vx / 50)) - M.rot) * Math.min(1, dt * 10);
+        const calm = Math.hypot(tilt.gx, tilt.gy) <= .12 && wind.level <= .02;
+        if (M.mode === 'free' && calm && Math.abs(M.vx) < 4 && Math.abs(M.vy) < 4 && Math.abs(M.d) < .003 && Math.abs(M.dv) < .05 &&
+            (!MARK_GRAVITY || M.y >= floor - .3)) {
+          Object.assign(M, { mode: 'rest', vx: 0, vy: 0, rot: 0, d: 0, dv: 0 });
+        }
+        drawMark();
+        mraf = (M.mode === 'rest' || M.mode === 'off') ? 0 : requestAnimationFrame(step);
+      };
+      mraf = requestAnimationFrame(step);
+    }
+
+    mark.addEventListener('pointerdown', e => {
+      if (state !== 'alive' || (M.mode !== 'free' && M.mode !== 'rest')) return;
+      clearTimeout(mugTimer);
+      mark.setPointerCapture(e.pointerId);
+      const sr = stage.getBoundingClientRect();
+      mgrab = { dx: e.clientX - sr.left - M.x, dy: e.clientY - sr.top - M.y };
+      shk = { x: e.clientX, y: e.clientY, dirX: 0, dirY: 0, cntX: 0, cntY: 0, last: shk ? shk.last : 0 };
+      M.tx = M.x; M.ty = M.y; M.mode = 'held';
+      mark.classList.add('held');
+      markLoop();
+    });
+    mark.addEventListener('pointermove', e => {
+      if (!mgrab || M.mode !== 'held') return;
+      const sr = stage.getBoundingClientRect();
+      M.tx = Math.max(0, Math.min(sr.width, e.clientX - sr.left - mgrab.dx));
+      M.ty = Math.max(0, Math.min(sr.height, e.clientY - sr.top - mgrab.dy));
+      // 振っているか: 縦か横に、行ったり来たりを数える
+      const th = 12 * scale(), dx = e.clientX - shk.x, dy = e.clientY - shk.y;
+      if (Math.abs(dx) > th) { const d = Math.sign(dx); if (shk.dirX && d !== shk.dirX) shk.cntX++; shk.dirX = d; shk.x = e.clientX; }
+      if (Math.abs(dy) > th) { const d = Math.sign(dy); if (shk.dirY && d !== shk.dirY) shk.cntY++; shk.dirY = d; shk.y = e.clientY; }
+      if ((shk.cntX >= 5 || shk.cntY >= 5) && performance.now() - shk.last > 700) {
+        markGlyph.textContent = markGlyph.textContent === '？' ? '！' : '？';
+        popMark();
+        shk.last = performance.now();
+        shk.cntX = shk.cntY = 0;
+        clearTimeout(mugTimer);
+      }
+    });
+    const markLetGo = () => {
+      mgrab = null; mark.classList.remove('held');
+      if (M.mode === 'held') { M.mode = 'free'; markLoop(); }       // 離すと、勢いのままふわっと流れる
+      scheduleMug();
+    };
+    mark.addEventListener('pointerup', markLetGo);
+    mark.addEventListener('pointercancel', markLetGo);
+
+    // ---- マグカップ: りんごと同じばね仕掛けで触れる。存在に渡すと何回かヘディングして割れる ----
+    const G = { mode: 'off', x: 0, y: 0, vx: 0, vy: 0, rot: 0, d: 0, dv: 0, tx: 0, ty: 0, touched: false, hits: 0 }; // mode: off/free/held/rest/headbutt/broken
+    let graf = 0, ggrab = null, headTimer, mugAnim = null, headAnim = null;
+    let shards = [], sraf = 0, sgrab = null, shardsTouched = false, gathering = false, gatherTimer, shatterAt = 0;
+    let crumpleTimer, crumpleTossTimer, crumpleAnim = null, letterAnim = null;
+
+    // 割れたマグカップの破片(mug.png を隙間なく6分割: 左フチ・右フチ・取っ手・左下・中央・右下)
+    const SHARD_DEFS = [
+      { poly: '0% 0%, 48% 0%, 42% 42%, 0% 48%',                 cx: 22, cy: 22 },
+      { poly: '48% 0%, 100% 0%, 100% 26%, 69% 34%, 56% 56%, 42% 42%', cx: 66, cy: 25 },
+      { poly: '69% 34%, 100% 26%, 100% 76%, 68% 70%, 56% 56%',  cx: 82, cy: 52 },
+      { poly: '0% 48%, 42% 42%, 34% 68%, 46% 100%, 0% 100%',    cx: 24, cy: 72 },
+      { poly: '42% 42%, 56% 56%, 68% 70%, 34% 68%',             cx: 50, cy: 59 },
+      { poly: '34% 68%, 68% 70%, 100% 76%, 100% 100%, 46% 100%', cx: 65, cy: 84 }
+    ];
+
+    function drawMug() {
+      const ax = Math.min(Math.abs(G.vx) / 3500, .2), ay = Math.min(Math.abs(G.vy) / 3500, .2);
+      const sy = 1 - .5 * G.d + ay - ax * .4, sx = 1 + .35 * G.d + ax - ay * .4;
+      mug.style.transform = `translate(${G.x}px,${G.y}px) translate(-50%,-50%) rotate(${G.rot}deg) scale(${sx},${sy})`;
+    }
+
+    function nearHead(x, y) {
+      const cw = creature.offsetWidth, ch = creature.offsetHeight, s = scale();
+      const cx = stage.clientWidth / 2 + p.x * s;
+      const cy = parseFloat(getComputedStyle(creature).top) + p.y * s - ch * .08;
+      const dx = (x - cx) / (cw * HEAD_RANGE), dy = (y - cy) / (ch * HEAD_RANGE);
+      return dx * dx + dy * dy < 1;
+    }
+
+    function mugLoop() {
+      if (graf) return;
+      let last = performance.now();
+      const step = now => {
+        const dt = Math.min((now - last) / 1000, 1 / 30);
+        last = now;
+        const s = scale(), R = restPos(), W = stage.clientWidth, H = stage.clientHeight, gd = gravDir(), ceilY = H * .14;
+        if (G.mode === 'held') {
+          G.vx += (-260 * (G.x - G.tx) - 22 * G.vx) * dt;
+          G.vy += (-260 * (G.y - G.ty) - 22 * G.vy) * dt;
+        } else if (G.mode === 'free') {
+          G.vy += 2600 * gd * s * dt;
+          if (state === 'alive' && Math.abs(tilt.gx) > .18) G.vx += tilt.gx * 1350 * s * dt;  // 傾きで滑る
+        }
+        if (G.mode === 'held' || G.mode === 'free') { G.x += G.vx * dt; G.y += G.vy * dt; }
+        if (G.mode === 'free') {
+          if (G.x < W * .08) { G.x = W * .08; G.vx = Math.abs(G.vx) * .45; }
+          if (G.x > W * .92) { G.x = W * .92; G.vx = -Math.abs(G.vx) * .45; }
+          if (gd === 1) {
+            if (G.y < H * .08) { G.y = H * .08; G.vy = Math.max(0, G.vy); }
+            if (G.y > R.y) {
+              G.y = R.y;
+              const sp = G.vy;
+              if (sp > 200 * s) {
+                G.vy = -sp * .25; G.dv += Math.min(sp / (500 * s), 4); G.vx *= .55;
+              } else {
+                G.vy = 0; G.vx *= Math.max(0, 1 - 4.2 * dt);
+              }
+            }
+          } else {
+            if (G.y > R.y) { G.y = R.y; G.vy = Math.min(0, G.vy); }
+            if (G.y < ceilY) {
+              G.y = ceilY;
+              const sp = -G.vy;
+              if (sp > 200 * s) {
+                G.vy = sp * .25; G.dv += Math.min(sp / (500 * s), 4); G.vx *= .55;
+              } else {
+                G.vy = 0; G.vx *= Math.max(0, 1 - 4.2 * dt);
+              }
+            }
+          }
+        }
+        G.dv += (-260 * G.d - 14 * G.dv) * dt;
+        G.d = Math.max(-.35, Math.min(.45, G.d + G.dv * dt));
+        G.rot += (Math.max(-14, Math.min(14, G.vx / 50)) - G.rot) * Math.min(1, dt * 10);
+        const calm = Math.abs(tilt.gx) <= .18 && wind.level <= .02;
+        const landed = gd === 1 ? (G.y >= R.y - .3) : (G.y <= ceilY + .3);
+        if (G.mode === 'free' && calm && landed && Math.abs(G.vy) < 2 && Math.abs(G.vx) < 2 &&
+            Math.abs(G.d) < .003 && Math.abs(G.dv) < .05) {
+          Object.assign(G, { mode: 'rest', y: gd === 1 ? R.y : ceilY, vx: 0, vy: 0, rot: 0, d: 0, dv: 0 });
+        }
+        drawMug();
+        if (state === 'alive' && ((G.mode === 'held' && nearHead(G.x, G.y)) ||
+            (G.touched && G.mode === 'free' && nearHead(G.x, G.y)))) {
+          headbutt(); graf = 0; return;
+        }
+        graf = (G.mode === 'rest' || G.mode === 'headbutt' || G.mode === 'broken' || G.mode === 'off')
+          ? 0 : requestAnimationFrame(step);
+      };
+      graf = requestAnimationFrame(step);
+    }
+
+    mug.addEventListener('pointerdown', e => {
+      if (state !== 'alive' || (G.mode !== 'free' && G.mode !== 'rest')) return;
+      mug.setPointerCapture(e.pointerId);
+      const sr = stage.getBoundingClientRect();
+      ggrab = { dx: e.clientX - sr.left - G.x, dy: e.clientY - sr.top - G.y };
+      G.tx = G.x; G.ty = G.y; G.mode = 'held'; G.touched = true;
+      mug.classList.add('held');
+      mugLoop();
+    });
+    mug.addEventListener('pointermove', e => {
+      if (!ggrab || G.mode !== 'held') return;
+      const sr = stage.getBoundingClientRect(), R = restPos();
+      G.tx = Math.max(0, Math.min(sr.width, e.clientX - sr.left - ggrab.dx));
+      G.ty = Math.max(0, Math.min(R.y, e.clientY - sr.top - ggrab.dy));
+    });
+    const mugLetGo = () => {
+      ggrab = null; mug.classList.remove('held');
+      if (G.mode === 'held') { G.mode = 'free'; mugLoop(); }
+    };
+    mug.addEventListener('pointerup', mugLetGo);
+    mug.addEventListener('pointercancel', mugLetGo);
+
+    // ヘディング: しゃがんで溜める → 頭で跳ね上げる → 規定回数で割れる → 着地
+    function headbutt() {
+      state = 'busy';
+      ggrab = null;
+      mug.classList.remove('held');
+      G.hits++;
+      const breaking = G.hits >= HEAD_BREAK_COUNT;
+      const sx = G.x, sy = G.y, srot = G.rot;
+      Object.assign(G, { mode: 'headbutt', vx: 0, vy: 0, rot: 0, d: 0, dv: 0, touched: false });
+      const W = stage.clientWidth, cw = creature.offsetWidth, ch = creature.offsetHeight;
+      const cy = parseFloat(getComputedStyle(creature).top);
+      const tx = Math.max(-cw * .36, Math.min(cw * .36, sx - W / 2));
+      const dir = Math.abs(tx) < 6 ? (Math.random() < .5 ? -1 : 1) : Math.sign(tx);
+      const impactX = W / 2 + tx;
+      const impactY = cy - ch * .56;
+      const hitFrac = .40;
+      const hitMs = HEAD_MS * hitFrac;
+
+      // マグカップが頭の上へふわっと上がる
+      const midX = (sx + impactX) / 2, midY = Math.min(sy, impactY) - ch * .08;
+      mugAnim = mug.animate([
+        { transform: `translate(${sx}px,${sy}px) translate(-50%,-50%) rotate(${srot}deg)` },
+        { transform: `translate(${midX}px,${midY}px) translate(-50%,-50%) rotate(${dir * 10}deg)`, offset: .55 },
+        { transform: `translate(${impactX}px,${impactY}px) translate(-50%,-50%) rotate(${dir * 18}deg)` }
+      ], { duration: hitMs, easing: 'ease-out', fill: 'forwards' });
+
+      // 存在のヘディング動作
+      const s0 = scale(), ox = p.x * s0, oy = p.y * s0;
+      const kf = [];
+      const f = (t, px, py, scx, scy, rot = 0, easing = 'ease-in-out') => kf.push({
+        offset: t, easing,
+        transform: `translate(${px}px,${py}px) rotate(${rot}deg) scale(${scx},${scy})`
+      });
+      f(0, ox, oy, 1, 1, p.rot, 'ease-in');
+      f(.24, (ox + tx * .22) * .6, oy * .5, 1.2, .72, -dir * 8, 'cubic-bezier(.2, .8, .3, 1)');
+      f(hitFrac, tx, -ch * .16, .88, 1.22, dir * 13, 'ease-out');
+      f(.48, tx * 1.05, -ch * .13, 1.08, .92, dir * 15, 'ease-in');
+      f(.72, tx * .38, -ch * .02, .94, 1.08, dir * 4, 'ease-out');
+      f(.85, 0, 0, 1.14, .84, 0, 'ease-in-out');
+      f(1, 0, 0, 1, 1, 0);
+      headAnim = rig.animate(kf, { duration: HEAD_MS });
+
+      headTimer = setTimeout(() => {
+        if (state !== 'busy') return;
+        if (mugAnim) { mugAnim.cancel(); mugAnim = null; }
+        if (breaking) {
+          G.mode = 'broken';
+          mug.classList.remove('on');
+          mug.classList.add('broken');
+          shatterMug(impactX, impactY, dir);
+        } else {
+          // まだ割れない: ヒビを入れて弾き飛ばす(また渡すと次のヘディング)
+          const s = scale();
+          const bounceDir = impactX < W * .35 ? 1 : (impactX > W * .65 ? -1 : dir);
+          mug.dataset.cracks = String(Math.min(2, G.hits));
+          spawnImpact(impactX, impactY, false);
+          Object.assign(G, {
+            mode: 'free', x: impactX, y: impactY,
+            vx: bounceDir * (175 + Math.random() * 65) * s,
+            vy: (-620 - Math.random() * 90) * s,
+            rot: bounceDir * 18, d: 0, dv: 4.5, touched: false
+          });
+          drawMug();
+          mugLoop();
+        }
+      }, hitMs);
+
+      headAnim.onfinish = () => {
+        headAnim = null;
+        if (state !== 'busy') return;
+        state = 'alive'; p.dv += 4; run();
+      };
+    }
+
+    // 衝撃の放射線(SVG)
+    function spawnImpact(ix, iy, big) {
+      const ns = 'http://www.w3.org/2000/svg';
+      const burst = document.createElementNS(ns, 'svg');
+      burst.setAttribute('viewBox', '-50 -50 100 100');
+      burst.classList.add('impact');
+      const angles = big ? [-145, -105, -60, -18, 28, 152] : [-135, -90, -45];
+      angles.forEach(deg => {
+        const rad = (deg + (Math.random() - .5) * 14) * Math.PI / 180;
+        const r1 = (big ? 15 : 18) + Math.random() * 6;
+        const r2 = (big ? 34 : 28) + Math.random() * (big ? 14 : 8);
+        const ln = document.createElementNS(ns, 'line');
+        ln.setAttribute('x1', (Math.cos(rad) * r1).toFixed(1));
+        ln.setAttribute('y1', (Math.sin(rad) * r1).toFixed(1));
+        ln.setAttribute('x2', (Math.cos(rad) * r2).toFixed(1));
+        ln.setAttribute('y2', (Math.sin(rad) * r2).toFixed(1));
+        ln.setAttribute('stroke', big ? '#333' : '#555');
+        ln.setAttribute('stroke-width', big ? '2.5' : '2.1');
+        ln.setAttribute('stroke-linecap', 'round');
+        burst.appendChild(ln);
+      });
+      shardsEl.appendChild(burst);
+      const bAnim = burst.animate([
+        { opacity: .9, transform: `translate(${ix}px,${iy}px) translate(-50%,-50%) scale(.45)` },
+        { opacity: .85, transform: `translate(${ix}px,${iy}px) translate(-50%,-50%) scale(${big ? 1.15 : .95})`, offset: .45 },
+        { opacity: 0, transform: `translate(${ix}px,${iy}px) translate(-50%,-50%) scale(${big ? 1.38 : 1.12})` }
+      ], { duration: big ? 260 : 210, easing: 'ease-out' });
+      bAnim.onfinish = () => burst.remove();
+    }
+
+    // 衝撃線 + 破片6枚 + 細かい陶片4つを飛び散らせる
+    function shatterMug(ix, iy, dir) {
+      const s = scale(), R = restPos(), H = stage.clientHeight;
+      const w = mug.offsetWidth || stage.clientWidth * .12;
+      const h = mug.offsetHeight || w;
+      const ns = 'http://www.w3.org/2000/svg';
+
+      spawnImpact(ix, iy, true);
+
+      // マグカップ本体の破片(6ピース・掴んで1か所に集められる)
+      shardsTouched = false;
+      gathering = false;
+      shatterAt = performance.now();
+      SHARD_DEFS.forEach(def => {
+        const wrap = document.createElement('div');
+        wrap.className = 'shard';
+        wrap.style.width = `${w}px`;
+        wrap.style.height = `${h}px`;
+        wrap.style.transformOrigin = `${def.cx}% ${def.cy}%`;
+        const img = document.createElement('img');
+        img.src = 'mug.png';
+        img.alt = '';
+        img.draggable = false;
+        img.style.clipPath = `polygon(${def.poly})`;
+        wrap.appendChild(img);
+        const hit = document.createElement('div');
+        hit.className = 'shard-hit';
+        hit.style.left = `${def.cx}%`;
+        hit.style.top = `${def.cy}%`;
+        wrap.appendChild(hit);
+        shardsEl.appendChild(wrap);
+
+        const ox = (def.cx - 50) / 50, oy = (def.cy - 50) / 50;
+        const px = ix + (def.cx / 100 - .5) * w;
+        const py = iy + (def.cy / 100 - .5) * h;
+        const floor = Math.min(H * .93, R.y + (Math.random() - .3) * h * .5);
+        const sh = {
+          el: wrap, chip: false, held: false,
+          x: px, y: py, tx: px, ty: py, ox: (def.cx / 100) * w, oy: (def.cy / 100) * h,
+          vx: (ox * 340 + dir * 135 + (Math.random() - .5) * 160) * s,
+          vy: (-540 + oy * 190 - Math.random() * 240) * s,
+          rot: dir * 12,
+          vr: ox * 440 + dir * 150 + (Math.random() - .5) * 280,
+          floor, rest: false
+        };
+        shards.push(sh);
+
+        hit.addEventListener('pointerdown', e => {
+          if (state !== 'alive' || gathering) return;
+          hit.setPointerCapture(e.pointerId);
+          const sr = stage.getBoundingClientRect();
+          sgrab = { sh, dx: e.clientX - sr.left - sh.x, dy: e.clientY - sr.top - sh.y };
+          sh.held = true; sh.rest = false; sh.tx = sh.x; sh.ty = sh.y; sh.vr = 0;
+          shardsTouched = true;
+          wrap.classList.add('held');
+          shardLoop();
+        });
+        hit.addEventListener('pointermove', e => {
+          if (!sgrab || sgrab.sh !== sh) return;
+          const sr = stage.getBoundingClientRect(), floorR = restPos();
+          sh.tx = Math.max(sr.width * .06, Math.min(sr.width * .94, e.clientX - sr.left - sgrab.dx));
+          sh.ty = Math.max(sr.height * .06, Math.min(floorR.y + 18 * scale(), e.clientY - sr.top - sgrab.dy));
+        });
+        const shardLetGo = () => {
+          if (!sgrab || sgrab.sh !== sh) return;
+          sgrab = null; sh.held = false;
+          wrap.classList.remove('held');
+          sh.vx *= .28; sh.vy *= .28;
+          if (!checkGather()) shardLoop();
+        };
+        hit.addEventListener('pointerup', shardLetGo);
+        hit.addEventListener('pointercancel', shardLetGo);
+      });
+
+      // 細かい陶片(SVGポリゴン、画像なし・演出用)
+      const chipPolys = ['5,0 10,7 1,9', '0,2 9,0 7,8 2,7', '4,0 10,4 6,10 0,6', '2,0 9,3 4,9'];
+      chipPolys.forEach((pts, i) => {
+        const size = (6 + Math.random() * 4) * s;
+        const svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('viewBox', '0 0 10 10');
+        svg.classList.add('chip');
+        svg.style.width = `${size}px`;
+        svg.style.height = `${size}px`;
+        svg.style.transformOrigin = '50% 50%';
+        const poly = document.createElementNS(ns, 'polygon');
+        poly.setAttribute('points', pts);
+        poly.setAttribute('fill', '#fff');
+        poly.setAttribute('stroke', '#7a7a7a');
+        poly.setAttribute('stroke-width', '1.4');
+        poly.setAttribute('stroke-linejoin', 'round');
+        svg.appendChild(poly);
+        shardsEl.appendChild(svg);
+
+        const spread = (i - 1.5) * 140 + (Math.random() - .5) * 110;
+        const floor = Math.min(H * .94, R.y + (Math.random() - .2) * h * .65);
+        shards.push({
+          el: svg, chip: true, held: false,
+          x: ix + (Math.random() - .5) * w * .4, y: iy + (Math.random() - .5) * h * .3,
+          tx: 0, ty: 0, ox: size / 2, oy: size / 2,
+          vx: (spread + dir * 140) * s,
+          vy: (-620 - Math.random() * 280) * s,
+          rot: Math.random() * 360,
+          vr: (Math.random() - .5) * 900,
+          floor, rest: false
+        });
+      });
+
+      drawShards();
+      shardLoop();
+    }
+
+    function drawShards() {
+      for (const sh of shards) {
+        sh.el.style.transform = `translate(${sh.x - sh.ox}px,${sh.y - sh.oy}px) rotate(${sh.rot}deg)`;
+      }
+    }
+
+    function shardLoop() {
+      if (sraf) return;
+      let last = performance.now();
+      const step = now => {
+        const dt = Math.min((now - last) / 1000, 1 / 30);
+        last = now;
+        const s = scale(), W = stage.clientWidth, H = stage.clientHeight, gd = gravDir(), ceilY = H * .14;
+        const tilted = state === 'alive' && Math.abs(tilt.gx) > .16;
+        const calm = !tilted && wind.level <= .02;
+        if (tilted && now - shatterAt > 800) shardsTouched = true;
+        let moving = false;
+        for (const sh of shards) {
+          if (sh.held) {
+            sh.vx += (-260 * (sh.x - sh.tx) - 22 * sh.vx) * dt;
+            sh.vy += (-260 * (sh.y - sh.ty) - 22 * sh.vy) * dt;
+            sh.x += sh.vx * dt;
+            sh.y += sh.vy * dt;
+            sh.rot += (Math.max(-25, Math.min(25, sh.vx / 35)) - sh.rot) * Math.min(1, dt * 8);
+            moving = true;
+            continue;
+          }
+          if (sh.rest && calm) continue;
+          sh.rest = false;
+          sh.vy += 2400 * gd * s * dt;
+          if (tilted) sh.vx += tilt.gx * (sh.chip ? 1700 : 1250) * s * dt;
+          sh.x += sh.vx * dt;
+          sh.y += sh.vy * dt;
+          sh.rot += sh.vr * dt;
+          if (sh.x < W * .05) { sh.x = W * .05; sh.vx = Math.abs(sh.vx) * .4; sh.vr *= .7; }
+          if (sh.x > W * .95) { sh.x = W * .95; sh.vx = -Math.abs(sh.vx) * .4; sh.vr *= .7; }
+          const hitSurf = gd === 1 ? (sh.y > sh.floor) : (sh.y < ceilY);
+          if (gd === 1 && sh.y < H * .08) { sh.y = H * .08; sh.vy = Math.max(0, sh.vy); }
+          if (gd === -1 && sh.y > sh.floor) { sh.y = sh.floor; sh.vy = Math.min(0, sh.vy); }
+          if (hitSurf) {
+            sh.y = gd === 1 ? sh.floor : ceilY;
+            const sp = Math.abs(sh.vy);
+            if (sp > (shardsTouched ? 220 : 140) * s) {
+              sh.vy = -gd * sp * (shardsTouched ? .14 : (.24 + Math.random() * .1));
+              sh.vx *= shardsTouched ? .45 : .58;
+              sh.vr = (Math.random() - .5) * (shardsTouched ? 120 : 260) + sh.vx * .5;
+            } else {
+              sh.vy = 0;
+              sh.vx *= Math.max(0, 1 - (shardsTouched ? 5.2 : 4.2) * dt);
+              sh.vr *= Math.max(0, 1 - 10 * dt);
+              if (calm && Math.abs(sh.vx) < 8 && Math.abs(sh.vr) < 12) {
+                sh.vx = 0; sh.vr = 0; sh.rest = true;
+              }
+            }
+          }
+          if (!sh.rest) moving = true;
+        }
+        drawShards();
+        if (shardsTouched && !gathering && state === 'alive' && checkGather()) { sraf = 0; return; }
+        sraf = moving ? requestAnimationFrame(step) : 0;
+      };
+      sraf = requestAnimationFrame(step);
+    }
+
+    // 破片6枚が1か所に集まったか判定
+    function checkGather() {
+      if (gathering || !shardsTouched || state !== 'alive') return false;
+      const main = shards.filter(sh => !sh.chip);
+      if (!main.length) return false;
+      let cx = 0, cy = 0;
+      for (const sh of main) { cx += sh.x; cy += sh.y; }
+      cx /= main.length; cy /= main.length;
+      let maxD = 0;
+      for (const sh of main) maxD = Math.max(maxD, Math.hypot(sh.x - cx, sh.y - cy));
+      const thresh = (mug.offsetWidth || stage.clientWidth * .12) * GATHER_SCALE;
+      if (maxD <= thresh) {
+        gatherToLetter(cx, cy);
+        return true;
+      }
+      return false;
+    }
+
+    // 破片がぎゅっと1点に集まって、白紙の便箋に変わる
+    function gatherToLetter(gx, gy) {
+      gathering = true;
+      sgrab = null;
+      cancelAnimationFrame(sraf); sraf = 0;
+      shardsEl.classList.add('gathering');
+      for (const sh of shards) {
+        sh.el.classList.remove('held');
+        const from = `translate(${sh.x - sh.ox}px,${sh.y - sh.oy}px) rotate(${sh.rot}deg)`;
+        const to = `translate(${gx - sh.ox}px,${gy - sh.oy}px) rotate(${sh.rot + 110}deg) scale(.15)`;
+        sh.el.animate([
+          { transform: from, opacity: 1 },
+          { transform: to, opacity: 0 }
+        ], { duration: 420, easing: 'cubic-bezier(.4, 0, .2, 1)', fill: 'forwards' });
+      }
+      gatherTimer = setTimeout(() => {
+        shards = [];
+        shardsEl.innerHTML = '';
+        shardsEl.classList.remove('gathering');
+        gathering = false;
+        if (state !== 'alive' && state !== 'busy') return;
+        spawnImpact(gx, gy, false);
+        spawnLetterAt(gx, gy);
+      }, 420);
+    }
+
+    // ---- 白紙の手紙(便箋): 存在に渡すとくしゃくしゃになって返ってくる ----
+    const L = { mode: 'off', crumpled: false, x: 0, y: 0, vx: 0, vy: 0, rot: 0, vr: 0, sc: 1, phase: 0, restRot: 0, tx: 0, ty: 0 }; // mode: off/free/held/rest/crumpling
+    let lraf = 0, lgrab = null;
+
+    function drawLetter() {
+      letter.style.transform = `translate(${L.x}px,${L.y}px) translate(-50%,-50%) rotate(${L.rot}deg) scale(${L.sc})`;
+    }
+
+    function spawnLetterAt(px, py) {
+      const W = stage.clientWidth, H = stage.clientHeight, R = restPos(), s = scale();
+      const x = Math.max(W * .14, Math.min(W * .86, px));
+      const y = Math.max(H * .14, Math.min(R.y, py));
+      Object.assign(L, {
+        mode: 'free', crumpled: false,
+        x, y, vx: 0, vy: -220 * s,
+        rot: (Math.random() - .5) * 14, vr: 0,
+        sc: .28, phase: Math.random() * Math.PI * 2,
+        restRot: (Math.random() - .5) * 12
+      });
+      letter.classList.remove('crumpled', 'held', 'busy');
+      letter.classList.add('on');
+      drawLetter();
+      letterLoop();
+    }
+
+    function letterLoop() {
+      if (lraf) return;
+      let last = performance.now();
+      const step = now => {
+        const dt = Math.min((now - last) / 1000, 1 / 30);
+        last = now;
+        const s = scale(), R = restPos(), W = stage.clientWidth, H = stage.clientHeight, gd = gravDir(), ceilY = H * .14;
+        L.sc += (1 - L.sc) * Math.min(1, dt * 14);
+        if (L.mode === 'held') {
+          L.vx += (-260 * (L.x - L.tx) - 22 * L.vx) * dt;
+          L.vy += (-260 * (L.y - L.ty) - 22 * L.vy) * dt;
+          L.x += L.vx * dt; L.y += L.vy * dt;
+          L.rot += (Math.max(-18, Math.min(18, L.vx / 45)) - L.rot) * Math.min(1, dt * 10);
+        } else if (L.mode === 'free') {
+          // 便箋(白紙のまま・すこしくしゃくしゃになっても紙としてひらひら落ち、逆さま時は天井へ舞う)
+          const tilted = state === 'alive' && Math.abs(tilt.gx) > .14;
+          const calm = !tilted && wind.level <= .02;
+          const surfY = gd === 1 ? R.y : ceilY;
+          const onSurf = gd === 1 ? (L.y >= R.y - .5 && L.vy >= 0) : (L.y <= ceilY + .5 && L.vy <= 0);
+          if (onSurf) {
+            L.y = surfY; L.vy = 0;
+            if (tilted) L.vx += tilt.gx * 980 * s * dt;
+            L.vx *= Math.max(0, 1 - 4.0 * dt);
+            L.x += L.vx * dt;
+            L.rot += (L.restRot + (tilted ? tilt.gx * 10 : 0) - L.rot) * Math.min(1, dt * 6);
+            if (L.x < W * .1) { L.x = W * .1; L.vx = Math.abs(L.vx) * .3; }
+            if (L.x > W * .9) { L.x = W * .9; L.vx = -Math.abs(L.vx) * .3; }
+            if (calm && Math.abs(L.vx) < 6) {
+              Object.assign(L, { mode: 'rest', y: surfY, vx: 0, vy: 0, vr: 0, sc: 1, rot: L.restRot });
+            }
+          } else {
+            L.vy = gd === 1 ? Math.min(230 * s, L.vy + 680 * s * dt) : Math.max(-230 * s, L.vy - 680 * s * dt);
+            if (tilted) L.vx += tilt.gx * 620 * s * dt;
+            L.vx *= Math.max(0, 1 - 1.4 * dt);
+            L.x += L.vx * dt;
+            L.y += L.vy * dt;
+            if (L.vy * gd > 0) {
+              L.phase += dt * (L.crumpled ? 4.4 : 5.2);
+              L.x += Math.sin(L.phase) * (L.crumpled ? 34 : 46) * s * dt;
+              L.rot += (Math.sin(L.phase) * (L.crumpled ? 14 : 18) - L.rot) * Math.min(1, dt * 5);
+            } else {
+              L.rot += L.vr * dt;
+              L.vr *= Math.max(0, 1 - 2.5 * dt);
+            }
+            if (L.x < W * .1) { L.x = W * .1; L.vx = Math.abs(L.vx) * .4; }
+            if (L.x > W * .9) { L.x = W * .9; L.vx = -Math.abs(L.vx) * .4; }
+            if (gd === 1 && L.y < H * .08) { L.y = H * .08; L.vy = Math.max(0, L.vy); }
+            if (gd === -1 && L.y > R.y) { L.y = R.y; L.vy = Math.min(0, L.vy); }
+            if ((gd === 1 && L.vy > 0 && L.y >= R.y) || (gd === -1 && L.vy < 0 && L.y <= ceilY)) {
+              L.y = surfY; L.vy = 0;
+              if (calm && Math.abs(L.vx) < 12) {
+                Object.assign(L, { mode: 'rest', y: surfY, vx: 0, vy: 0, vr: 0, sc: 1, rot: L.restRot });
+              }
+            }
+          }
+        }
+        drawLetter();
+        if (L.mode === 'held' && !L.crumpled && state === 'alive' && nearCreature(L.x, L.y)) {
+          crumpleLetter(); lraf = 0; return;
+        }
+        lraf = (L.mode === 'rest' || L.mode === 'crumpling' || L.mode === 'off') ? 0 : requestAnimationFrame(step);
+      };
+      lraf = requestAnimationFrame(step);
+    }
+
+    // 存在に白紙の手紙を渡す → 何も書けず、もじもじしてすこしくしゃくしゃになった便箋がそっと返ってくる
+    function crumpleLetter() {
+      state = 'busy';
+      lgrab = null;
+      letter.classList.remove('held');
+      letter.classList.add('busy');
+      const sx = L.x, sy = L.y, srot = L.rot;
+      Object.assign(L, { mode: 'crumpling', vx: 0, vy: 0, vr: 0, sc: 1 });
+      const W = stage.clientWidth, ch = creature.offsetHeight;
+      const cy = parseFloat(getComputedStyle(creature).top), s = scale();
+      const cx = W / 2, midY = cy + ch * .05;
+      const dir = sx < W / 2 ? -1 : 1;
+
+      // 便箋が存在の胸もとへ寄って、ぎゅっと抱えられるようにすこししわが寄る
+      const swapMs = CRUMPLE_MS * .58;
+      const tossMs = CRUMPLE_MS * .78;
+      letterAnim = letter.animate([
+        { transform: `translate(${sx}px,${sy}px) translate(-50%,-50%) rotate(${srot}deg) scale(1)` },
+        { transform: `translate(${cx}px,${midY}px) translate(-50%,-50%) rotate(${dir * 4}deg) scale(.98)`, offset: .26 },
+        { transform: `translate(${cx}px,${midY + 2 * s}px) translate(-50%,-50%) rotate(${-dir * 5}deg) scale(.94, .92)`, offset: .48 },
+        { transform: `translate(${cx}px,${midY + 1 * s}px) translate(-50%,-50%) rotate(${dir * 4}deg) scale(.97, .91)`, offset: .72 },
+        { transform: `translate(${cx}px,${midY + 2 * s}px) translate(-50%,-50%) rotate(${-dir * 3}deg) scale(.95, .94)` }
+      ], { duration: swapMs, easing: 'ease-in-out', fill: 'forwards' });
+
+      // 存在: 受け取って、何かしたそうにもぞもぞするけれど書けず、そっと返す
+      const ox = p.x * s, oy = p.y * s;
+      const kf = [];
+      const f = (t, px, py, scx, scy, rot = 0, easing = 'ease-in-out') => kf.push({
+        offset: t, easing,
+        transform: `translate(${px}px,${py}px) rotate(${rot}deg) scale(${scx},${scy})`
+      });
+      f(0, ox, oy, 1, 1, p.rot);
+      f(.16, 0, 0, 1.07, .93, dir * 3);
+      f(.30, 0, 0, 1.11, .89, -dir * 3.5);
+      f(.42, 0, 0, .97, 1.03, dir * 3);
+      f(.54, 0, 0, 1.12, .88, -dir * 2.5);
+      f(.66, 0, 0, 1.05, .94, 0);                                       // 何もできず、すこし間をおく
+      f(.78, dir * 6 * s, -ch * .04, .96, 1.06, dir * 5, 'ease-out');   // そっと差し返す
+      f(.90, 0, 0, 1.04, .96, 0);
+      f(1, 0, 0, 1, 1, 0);
+      crumpleAnim = rig.animate(kf, { duration: CRUMPLE_MS });
+
+      crumpleTimer = setTimeout(() => {
+        if (state !== 'busy') return;
+        if (letterAnim) { letterAnim.cancel(); letterAnim = null; }
+        L.crumpled = true; L.x = cx; L.y = midY + 2 * s; L.rot = -dir * 3; L.sc = 1;
+        letter.classList.add('crumpled');
+        drawLetter();
+        letterAnim = letter.animate([
+          { transform: `translate(${cx}px,${midY + 2 * s}px) translate(-50%,-50%) rotate(${-dir * 3}deg) scale(.95, .94)` },
+          { transform: `translate(${cx}px,${midY}px) translate(-50%,-50%) rotate(${dir * 2}deg) scale(1)` }
+        ], { duration: tossMs - swapMs, easing: 'ease-out', fill: 'forwards' });
+      }, swapMs);
+
+      crumpleTossTimer = setTimeout(() => {
+        if (state !== 'busy') return;
+        if (letterAnim) { letterAnim.cancel(); letterAnim = null; }
+        letter.classList.remove('busy');
+        Object.assign(L, {
+          mode: 'free', x: cx + dir * 10 * s, y: midY,
+          vx: dir * (105 + Math.random() * 35) * s,
+          vy: (-210 - Math.random() * 30) * s,
+          rot: dir * 4, vr: dir * 45, sc: 1,
+          phase: Math.random() * Math.PI * 2,
+          restRot: dir * (5 + Math.random() * 7)
+        });
+        drawLetter();
+        letterLoop();
+      }, tossMs);
+
+      crumpleAnim.onfinish = () => {
+        crumpleAnim = null;
+        if (state !== 'busy') return;
+        state = 'alive'; p.dv += 2; run();
+      };
+    }
+
+    letter.addEventListener('pointerdown', e => {
+      if (state !== 'alive' || (L.mode !== 'free' && L.mode !== 'rest')) return;
+      letter.setPointerCapture(e.pointerId);
+      const sr = stage.getBoundingClientRect();
+      lgrab = { dx: e.clientX - sr.left - L.x, dy: e.clientY - sr.top - L.y };
+      L.tx = L.x; L.ty = L.y; L.mode = 'held'; L.sc = 1; L.vr = 0;
+      letter.classList.add('held');
+      letterLoop();
+    });
+    letter.addEventListener('pointermove', e => {
+      if (!lgrab || L.mode !== 'held') return;
+      const sr = stage.getBoundingClientRect(), R = restPos();
+      L.tx = Math.max(0, Math.min(sr.width, e.clientX - sr.left - lgrab.dx));
+      L.ty = Math.max(0, Math.min(R.y, e.clientY - sr.top - lgrab.dy));
+    });
+    const letterLetGo = () => {
+      lgrab = null; letter.classList.remove('held');
+      if (L.mode === 'held') {
+        L.mode = 'free';
+        L.restRot = Math.max(-14, Math.min(14, L.rot));
+        letterLoop();
+      }
+    };
+    letter.addEventListener('pointerup', letterLetGo);
+    letter.addEventListener('pointercancel', letterLetGo);
+
+    // ---- 消える: tofate.png を挟んでから fate.png と煙の丸が残る ----
+    function vanish() {
+      if (state !== 'alive' && state !== 'busy') return;
       state = 'vanishing';
-      clearTimeout(lifeTimer);
+      clearTimeout(lifeTimer); clearTimeout(appleTimer); clearTimeout(markTimer); clearTimeout(mugTimer);
+      clearTimeout(headTimer); clearTimeout(gatherTimer); clearTimeout(crumpleTimer); clearTimeout(crumpleTossTimer);
+      clearTimeout(fateTimer);
+      if (mugAnim) { mugAnim.cancel(); mugAnim = null; }
+      if (headAnim) { headAnim.cancel(); headAnim = null; }
+      if (crumpleAnim) { crumpleAnim.cancel(); crumpleAnim = null; }
+      if (letterAnim) { letterAnim.cancel(); letterAnim = null; }
       if (g) { clearTimeout(g.timer); g = null; }
-      p.drag = p.hold = false;
+      ggrab = null; mug.classList.remove('held');
+      if (G.mode === 'held' || G.mode === 'headbutt') { G.mode = 'free'; mugLoop(); }
+      if (sgrab) { sgrab.sh.held = false; sgrab.sh.el.classList.remove('held'); sgrab = null; shardLoop(); }
+      lgrab = null; letter.classList.remove('held', 'busy');
+      if (L.mode === 'held' || L.mode === 'crumpling') { L.mode = 'free'; letterLoop(); }
+      p.drag = p.hold = p.pet = false;
+      pinch.active = false; activePointers.clear(); tapTrack = null;
+      attend.x = attend.y = attend.until = 0;
+      tilt.x = tilt.y = tilt.rot = tilt.gx = tilt.gy = 0;
+      tilt.inverted = false; tilt.faceDown = false;
+      creature.classList.remove('sleep');
+      wind.level = 0;
+      run();
       creature.classList.add('vanish');
-      stage.classList.add('vanished');
-      byeTimer = setTimeout(() => {
-        goodbye.classList.add('show');
-        setTimeout(() => { state = 'goodbye'; }, 3000);   // 「さよなら」が出きるまでタップ無効
-      }, GOODBYE_DELAY);
+      stage.classList.add('dying');
+      fateTimer = setTimeout(() => {
+        stage.classList.add('vanished');
+        byeTimer = setTimeout(() => {
+          goodbye.classList.add('show');
+          setTimeout(() => { state = 'goodbye'; }, 3000);   // 「さよなら」が出きるまでタップ無効
+        }, GOODBYE_DELAY);
+      }, TOFATE_MS);
     }
 
     // キーボードのどこかを押すと、すぐ消える
     document.addEventListener('keydown', () => { if (state === 'alive') vanish(); });
 
-    let themeRaf = 0;
-    function applyThemeColor(color) {
-      cancelAnimationFrame(themeRaf);
-      let meta = document.querySelector('meta[name="theme-color"]');
-      if (!meta) {
-        meta = document.createElement('meta');
-        meta.name = 'theme-color';
-        document.head.appendChild(meta);
-      }
-      // 同一値の再代入は再描画されないことがあるため、別値を1フレーム挟んで再適用する
-      meta.setAttribute('content', color === '#ffffff' ? '#fffffe' : '#ffffff');
-      themeRaf = requestAnimationFrame(() => {
-        themeRaf = requestAnimationFrame(() => {
-          meta.setAttribute('content', color);
-        });
-      });
-    }
-
     // ---- さよならをタップ → 最初のドアに戻る ----
     goodbye.addEventListener('click', () => {
       if (state !== 'goodbye') return;
-      clearTimeout(bornTimer); clearTimeout(lifeTimer); clearTimeout(byeTimer);
+      clearTimeout(bornTimer); clearTimeout(lifeTimer); clearTimeout(fateTimer); clearTimeout(byeTimer); clearTimeout(appleTimer); clearTimeout(markTimer); clearTimeout(mugTimer);
+      clearTimeout(headTimer); clearTimeout(gatherTimer); clearTimeout(crumpleTimer); clearTimeout(crumpleTossTimer);
+      if (mugAnim) { mugAnim.cancel(); mugAnim = null; }
+      if (headAnim) { headAnim.cancel(); headAnim = null; }
+      if (crumpleAnim) { crumpleAnim.cancel(); crumpleAnim = null; }
+      if (letterAnim) { letterAnim.cancel(); letterAnim = null; }
       cancelAnimationFrame(raf); raf = 0;
-      Object.assign(p, { x: 0, y: 0, vx: 0, vy: 0, d: 0, dv: 0, rot: 0, drag: false, hold: false });
+      Object.assign(p, { x: 0, y: 0, vx: 0, vy: 0, d: 0, dv: 0, rot: 0, zoom: 1, zv: 0, pinchX: 1, pinchY: 1, drag: false, hold: false, pet: false });
+      pinch.active = false; activePointers.clear(); tapTrack = null;
+      attend.x = attend.y = attend.until = 0;
+      tilt.x = tilt.y = tilt.rot = tilt.gx = tilt.gy = 0; tilt.inverted = false; tilt.faceDown = false; tilt.baseBeta = null; tilt.baseGamma = null;
+      wind.level = 0; wind.spawnAcc = 0; cancelAnimationFrame(wraf); wraf = 0;
+      windParts = []; windCtx.clearRect(0, 0, stage.clientWidth, stage.clientHeight);
       goodbye.classList.remove('show');
+      apple.className = 'apple'; apple.style.cssText = '';
+      stage.querySelector('.door').style.pointerEvents = '';
+      A.mode = 'off'; cancelAnimationFrame(araf); araf = 0;
+      mark.className = 'mark'; mark.style.cssText = ''; markGlyph.textContent = '？';
+      M.mode = 'off'; cancelAnimationFrame(mraf); mraf = 0; mgrab = null; shk = null;
+      mug.className = 'mug'; mug.style.cssText = ''; mug.removeAttribute('data-cracks');
+      G.mode = 'off'; G.touched = false; G.hits = 0; cancelAnimationFrame(graf); graf = 0; ggrab = null;
+      cancelAnimationFrame(sraf); sraf = 0; sgrab = null; shardsTouched = false; gathering = false;
+      shards = []; shardsEl.innerHTML = ''; shardsEl.classList.remove('fade', 'gathering');
+      letter.className = 'letter'; letter.style.cssText = '';
+      L.mode = 'off'; L.crumpled = false; cancelAnimationFrame(lraf); lraf = 0; lgrab = null;
       stage.classList.add('no-anim');
-      stage.classList.remove('open', 'gone', 'vanished');
+      stage.classList.remove('open', 'gone', 'dying', 'vanished');
       creature.className = 'creature';
       rig.style.transform = '';
       stage.setAttribute('aria-label', 'ドアを開ける');
       void stage.offsetWidth;                 // アニメなしで元に戻すためのリフロー
       stage.classList.remove('no-anim');
-      applyThemeColor('#ffffff');
       state = 'door';
     });
 
-    goodbye.addEventListener('transitionend', e => {
-      if (e.propertyName === 'opacity' && !goodbye.classList.contains('show')) {
-        applyThemeColor('#ffffff');
-      }
-    });
+    // 起動直後に真っ黒な画面のまま許可ダイアログを出す
+    runBootPermissions(false);
+    })();
   </script>
 
   <script>
@@ -213,5 +1949,4 @@
     }
   </script>
 </body>
-
 </html>

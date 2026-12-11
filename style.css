@@ -6,7 +6,7 @@
   --hinge-x: 100%;            /* 蝶番の位置(ドア右端) */
   --w: 100vw;                 /* 画面の幅 */
 
-  --creature-w: 60%;          /* 存在の大きさ(画面幅に対して) */
+  --creature-w: 52%;          /* 存在の大きさ(画面幅に対して) */
   --creature-y: 50%;          /* 存在の縦位置 */
 }
 
@@ -27,7 +27,7 @@ body {
   outline: none;
   user-select: none;
   -webkit-user-select: none;
-  touch-action: manipulation;
+  touch-action: none;
 }
 .stage.open { cursor: default; }
 .stage:focus-visible { outline: 3px solid #1a73e8; outline-offset: -3px; }
@@ -43,8 +43,6 @@ body {
 .door img {
   width: 100%;
   height: 100%;
-  object-fit: cover;  
-  object-position: center; 
   display: block;
   pointer-events: none;
   -webkit-user-drag: none;
@@ -63,22 +61,74 @@ body {
 
 /* 最初のドアに戻すときは、アニメなしで一瞬で戻す */
 .stage.no-anim .door,
-.stage.no-anim .remnant { transition: none; }
+.stage.no-anim .tofate,
+.stage.no-anim .remnant,
+.stage.no-anim .mark,
+.stage.no-anim .mug,
+.stage.no-anim .shards,
+.stage.no-anim .letter { transition: none; }
 
 /* ---------- ドアの奥の白い空間 ---------- */
 .space { position: absolute; inset: 0; }
 
+/* 息を吹きかけたときの風の線(Canvas) */
+.wind {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* 空白タップの波紋・なでたときの小さなきらめき */
+.tap-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(70, 70, 70, .45);
+  pointer-events: none;
+}
+.pet-spark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.4px solid rgba(60, 60, 60, .6);
+  background: #fff;
+  pointer-events: none;
+}
+
+/* 存在が消える途中(目を閉じて涙を流す姿) */
+.tofate {
+  position: absolute;
+  left: 49%;
+  top: calc(var(--creature-y) + var(--w) * 0.158);
+  width: calc(var(--w) * 0.36);
+  height: auto;
+  transform: translate(-50%, -100%);
+  opacity: 0;
+  transition: opacity .9s ease-out .15s;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.stage.dying .tofate { opacity: 1; }
+.stage.vanished .tofate { opacity: 0; transition: opacity 1s ease-out; }
+
 /* 存在が消えたあとに残る、つぶれた毛のかたまり */
 .remnant {
   position: absolute;
-  left: 48.8%;
-  top: calc(var(--creature-y) + var(--w) * 0.125);
-  width: calc(var(--w) * 0.286);
+  left: 49%;
+  top: calc(var(--creature-y) + var(--w) * 0.144);
+  width: calc(var(--w) * 0.36);
   height: auto;
-  transform: translate(-50%, -50%);
-  mix-blend-mode: multiply;   /* JPGの白い背景を抜く */
+  transform: translate(-50%, -100%);
   opacity: 0;
-  transition: opacity 1.2s ease-out .2s;   /* 毛玉が消えながら、この形に変わる */
+  transition: opacity 1.1s ease-out .15s;   /* tofate.png から、この形に変わる */
   pointer-events: none;
   -webkit-user-drag: none;
 }
@@ -122,6 +172,9 @@ body {
     sprout .9s cubic-bezier(.3, 1.3, .5, 1) both,
     breathe 4.5s ease-in-out .9s infinite;
 }
+.creature.live.sleep .body {
+  animation: breathe 7.5s ease-in-out infinite;
+}
 @keyframes sprout {
   0%   { transform: scale(.7, 0); }
   55%  { transform: scale(.92, 1.18); }
@@ -153,6 +206,19 @@ body {
   100% { opacity: 0;   transform: translate(-50%, -50%) translate(calc(var(--w) * .01), calc(var(--w) * -.144)) scale(1.25); }
 }
 
+/* ---------- 起動時(真っ黒な画面でシステム許可を先に済ませる) ---------- */
+.boot {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #000;
+  transition: opacity .6s ease;
+}
+.boot.hide {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* ---------- 暗転して「さよなら」 ---------- */
 .goodbye {
   position: fixed;
@@ -166,16 +232,213 @@ body {
   letter-spacing: .3em;
   text-indent: .3em;          /* 字間ぶんのずれを戻して、ちょうど中央に */
   opacity: 0;
-  visibility: hidden;
   pointer-events: none;
-  transition: opacity 1.4s ease 1.3s, visibility 0s linear 2.7s;
+  transition: opacity 1.4s ease 1.3s;
   cursor: pointer;
 }
 .goodbye span { opacity: 0; transition: opacity .3s ease; }
-.goodbye.show { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity 2s ease, visibility 0s; }
+.goodbye.show { opacity: 1; pointer-events: auto; transition: opacity 2s ease; }
 .goodbye.show span { opacity: 1; transition: opacity 1.6s ease 1.4s; }
 
 @media (prefers-reduced-motion: reduce) {
   :root { --open-duration: 1s; }
   .creature.live .body { animation: sprout .4s ease-out both; }
 }
+
+/* りんご(位置と動きはJSが毎フレーム決める) */
+:root {
+  --apple-x: 30%;     /* 落ちて止まる位置(横・中心) */
+  --apple-y: 75%;     /* 落ちて止まる位置(縦・中心) = 存在の下のほう */
+  --apple-w: 10%;     /* りんごの大きさ(画面幅に対して) */
+  --mug-w: 12%;       /* マグカップの大きさ(画面幅に対して) */
+  --letter-w: 16%;    /* 手紙(便箋)の大きさ(画面幅に対して) */
+}
+.apple {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--apple-w);
+  height: auto;
+  transform-origin: 50% 90%;   /* つぶれるとき、床に接したまま */
+  opacity: 0;
+  pointer-events: none;
+  touch-action: none;
+  -webkit-user-drag: none;
+}
+.apple.on { opacity: 1; pointer-events: auto; cursor: grab; }
+.apple.held { cursor: grabbing; }
+.apple.behind { z-index: -1; pointer-events: none; }   /* 食べられるとき存在の後ろへ */
+
+/* ？と！ */
+.mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", serif;
+  font-weight: 700;
+  font-size: calc(var(--w) * .18);
+  line-height: 1;
+  color: #111;
+  opacity: 0;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: opacity .5s ease;
+}
+.mark span { display: block; }
+.mark.on { opacity: 1; pointer-events: auto; cursor: grab; }
+.mark.held { cursor: grabbing; }
+
+/* マグカップ(位置と動きはJSが毎フレーム決める) */
+.mug {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--mug-w);
+  transform-origin: 50% 90%;
+  opacity: 0;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: opacity .5s ease;
+}
+.mug img {
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.mug-cracks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.mug-cracks .crack {
+  fill: none;
+  stroke: #666;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+}
+.mug[data-cracks="1"] .c1,
+.mug[data-cracks="2"] .c1,
+.mug[data-cracks="2"] .c2 { opacity: .9; }
+.mug.on { opacity: 1; pointer-events: auto; cursor: grab; }
+.mug.held { cursor: grabbing; }
+.mug.broken { opacity: 0; transition: none; pointer-events: none; }
+
+/* 割れたマグカップの破片と衝撃エフェクト */
+.shards {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  transition: opacity .8s ease;
+}
+.shards.fade { opacity: 0; }
+.shard {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+  filter: drop-shadow(0 0 .8px rgba(85, 85, 85, .85)) drop-shadow(0 1px 1.5px rgba(0, 0, 0, .18));
+}
+.shard.held { z-index: 5; }
+.shard img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+.shard-hit {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+.shard.held .shard-hit { cursor: grabbing; }
+.shards.gathering .shard-hit { pointer-events: none; }
+.chip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .16));
+}
+.impact {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(var(--mug-w) * 1.9);
+  height: calc(var(--mug-w) * 1.9);
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* 白紙の手紙(便箋・SVG) / くしゃくしゃの手紙 */
+.letter {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--letter-w);
+  transform-origin: 50% 50%;
+  opacity: 0;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .15));
+  transition: opacity .25s ease;
+}
+.letter svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.letter .letter-crumpled { display: none; }
+.letter.crumpled .letter-flat { display: none; }
+.letter.crumpled .letter-crumpled { display: block; }
+.letter .paper {
+  fill: #fff;
+  stroke: #4c4c4c;
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+}
+.letter .rule {
+  fill: none;
+  stroke: #c9c9c9;
+  stroke-width: 1.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.letter .rule-head {
+  fill: none;
+  stroke: #9e9e9e;
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.letter .crease-line {
+  fill: none;
+  stroke: rgba(105, 105, 105, .48);
+  stroke-width: 1.05;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.letter .shade { fill: rgba(0, 0, 0, .04); }
+.letter .shade-dark { fill: rgba(0, 0, 0, .075); }
+.letter.on { opacity: 1; pointer-events: auto; cursor: grab; }
+.letter.held { cursor: grabbing; }
+.letter.busy { pointer-events: none; }
