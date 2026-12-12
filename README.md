@@ -102,7 +102,7 @@
 - JSON ：  PWAの設定情報を記述するデータ記述言語
 
 ### 利用したフレームワーク・ライブラリ
-- ここには利用したフレームワークやライブラリを書きます。
+- なし（短期間での開発と軽量さを重視し、HTML / CSS / JavaScriptで実装）
 
 ### その他開発に使用したツール・サービス
  GitHub,Figma, Canva,VScode ,cloud flare,clip studio
