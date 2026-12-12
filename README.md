@@ -79,8 +79,8 @@
 ホーム画面に置いていつでも会える（PWA）からこそ、いつか「もうドアを開けない」「このアプリを消す」と決めたその瞬間、ようやく本当の意味での「さよなら」が訪れます。アプリを手放すことまで含めて完成する、切ないアート体験こそが、ほかのプロダクトにはない一番の推しポイントです。
 
 ## スクリーンショット
-<img width="1206" height="2434" alt="さよならは" src="https://github.com/user-attachments/assets/601f2953-4cdd-4bc9-b02d-d6e5085c6ede" />
-<img width="1206" height="2420" alt="エモーション" src="https://github.com/user-attachments/assets/f90ff9ce-8ef0-4ebc-a042-cbc84a94dcb0" />
+<img width="280"  alt="さよならは" src="https://github.com/user-attachments/assets/601f2953-4cdd-4bc9-b02d-d6e5085c6ede" />
+<img width="280"  alt="エモーション" src="https://github.com/user-attachments/assets/f90ff9ce-8ef0-4ebc-a042-cbc84a94dcb0" />
 
 
 ## 開発体制
