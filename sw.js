@@ -1,5 +1,5 @@
-const CACHE = 'sayonara-v38';   // 更新を反映したいときは v2, v3... と上げる
-const FILES = ['./', './index.html', './style.css', './manifest.json', './Honoka_Shin_Mincho_L.otf', './icon.png', './door.png', './tofate.png', './fate.png', './apple.png', './mug.png'];
+const CACHE = 'sayonara-v39';   // 更新を反映したいときは v2, v3... と上げる
+const FILES = ['./', './index.html', './style.css', './manifest.json', './Honoka_Shin_Mincho_L.otf', './icon.png', './door.png', './tofate.png', './fate.png', './apple.png', './mug.png', './music.m4a'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)));
@@ -20,8 +20,10 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(event.request)
       .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(event.request, copy));
+        if (res.status === 200) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(event.request, copy));
+        }
         return res;
       })
       .catch(() => caches.match(event.request))

@@ -163,14 +163,98 @@
         { at: 18.4, duration: 5.0, text: 'さよなら' }
       ];
 
+      const BGM_SRC = 'music.m4a';  // ドアを開けてから流す曲ファイル
+
       // 将来 <audio> を組み込むときは、ここを差し替えるだけで存在の寿命と歌詞が同期する
+      const bgmAudio = new Audio(BGM_SRC);
+      bgmAudio.preload = 'auto';
+
       const bgm = {
         farewellStartAt: 0,
+        unlocked: false,
+        active: false,
+        ended: false,
+        usingFallback: false,
+        fadeRaf: 0,
+        cancelFade() {
+          if (this.fadeRaf) { cancelAnimationFrame(this.fadeRaf); this.fadeRaf = 0; }
+        },
+        unlock() {
+          if (this.unlocked || this.active) return;
+          bgmAudio.muted = true;
+          const pr = bgmAudio.play();
+          if (pr && typeof pr.then === 'function') {
+            pr.then(() => {
+              this.unlocked = true;
+              if (!this.active) {
+                bgmAudio.pause();
+                try { bgmAudio.currentTime = 0; } catch { }
+              }
+              bgmAudio.muted = false;
+            }).catch(() => {
+              bgmAudio.muted = false;
+            });
+          } else {
+            bgmAudio.muted = false;
+          }
+        },
+        fallbackToTimer() {
+          if (this.usingFallback) return;
+          this.usingFallback = true;
+          this.active = false;
+          if (state === 'alive') {
+            clearTimeout(lifeTimer);
+            lifeTimer = setTimeout(vanish, LIFETIME);
+          }
+        },
+        onDoorOpen() {
+          this.cancelFade();
+          this.active = true;
+          this.ended = false;
+          this.usingFallback = false;
+          bgmAudio.muted = false;
+          bgmAudio.volume = 1;
+          try { bgmAudio.currentTime = 0; } catch { }
+          const pr = bgmAudio.play();
+          if (pr && typeof pr.then === 'function') {
+            pr.then(() => { this.unlocked = true; }).catch(() => this.fallbackToTimer());
+          }
+        },
         onCreatureBorn() {
-          // 例: 1番の再生を開始し、1番終了イベントで vanish() を呼ぶ
+          if (this.ended) { vanish(); return; }
+          if (this.usingFallback) {
+            lifeTimer = setTimeout(vanish, LIFETIME);
+          }
         },
         onCreatureVanish() {
-          // 例: 1番の再生を止める / フェードアウトする
+          this.active = false;
+          if (bgmAudio.paused || bgmAudio.ended) return;
+          this.cancelFade();
+          const startVol = bgmAudio.volume;
+          const startAt = performance.now();
+          const fadeMs = 800;
+          const step = now => {
+            const t = Math.min(1, (now - startAt) / fadeMs);
+            bgmAudio.volume = Math.max(0, startVol * (1 - t));
+            if (t < 1 && !bgmAudio.paused) {
+              this.fadeRaf = requestAnimationFrame(step);
+            } else {
+              this.fadeRaf = 0;
+              bgmAudio.pause();
+              try { bgmAudio.currentTime = 0; } catch { }
+              bgmAudio.volume = 1;
+            }
+          };
+          this.fadeRaf = requestAnimationFrame(step);
+        },
+        stop() {
+          this.cancelFade();
+          this.active = false;
+          this.ended = false;
+          this.usingFallback = false;
+          bgmAudio.pause();
+          try { bgmAudio.currentTime = 0; } catch { }
+          bgmAudio.volume = 1;
         },
         onFarewellStart() {
           this.farewellStartAt = performance.now();
@@ -181,6 +265,16 @@
           return (performance.now() - this.farewellStartAt) / 1000;
         }
       };
+
+      bgmAudio.addEventListener('ended', () => {
+        if (!bgm.active) return;
+        bgm.active = false;
+        bgm.ended = true;
+        if (state === 'alive') vanish();
+      });
+      bgmAudio.addEventListener('error', () => {
+        if (bgm.active) bgm.fallbackToTimer();
+      });
 
       // ---- 不可逆状態の永続化(localStorage) & 開発・デモ用URLリセット(?reset) ----
       const STORAGE_FAREWELL = 'sayonara_farewell';
@@ -277,6 +371,7 @@
       bootEl.addEventListener('click', () => {
         if (state !== 'boot' || !bootPendingTap) return;
         bootPendingTap = false;
+        bgm.unlock();
         runBootPermissions(true);
       });
 
@@ -470,6 +565,7 @@
         cancelDoorHold(false);
         doorPress = null;
         resumeAudio();
+        bgm.onDoorOpen();
         state = 'opening';
         stage.classList.add('open');
         stage.setAttribute('aria-label', 'ドアが開きました');
@@ -634,6 +730,7 @@
         if (dp.holding) {
           cancelDoorHold(true);
         } else if (e.type === 'pointerup' && !dp.moved) {
+          bgm.unlock();
           openDoorWithHint();
         }
       }
@@ -643,7 +740,7 @@
 
       stage.addEventListener('keydown', e => {
         if (state !== 'door') return;
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDoorWithHint(); }
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bgm.unlock(); openDoorWithHint(); }
       });
 
       function spawn() {
@@ -651,7 +748,6 @@
         state = 'alive';
         creature.classList.add('live');
         bgm.onCreatureBorn();
-        lifeTimer = setTimeout(vanish, LIFETIME);
         appleTimer = setTimeout(dropApple, APPLE_DELAY);
       }
 
@@ -2374,6 +2470,7 @@
       // ---- さよならをタップ → 最初のドアに戻る ----
       goodbye.addEventListener('click', () => {
         if (state !== 'goodbye') return;
+        bgm.stop();
         clearTimeout(bornTimer); clearTimeout(lifeTimer); clearTimeout(fateTimer); clearTimeout(byeTimer); clearTimeout(appleTimer); clearTimeout(markTimer); clearTimeout(mugTimer);
         clearTimeout(headTimer); clearTimeout(gatherTimer); clearTimeout(crumpleTimer); clearTimeout(crumpleTossTimer);
         if (mugAnim) { mugAnim.cancel(); mugAnim = null; }
