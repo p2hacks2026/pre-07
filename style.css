@@ -38,7 +38,6 @@ body {
   touch-action: none;
 }
 .stage.open { cursor: default; }
-.stage:focus-visible { outline: 3px solid #1a73e8; outline-offset: -3px; }
 
 .door {
   position: absolute;
