@@ -1,4 +1,4 @@
-const CACHE = 'sayonara-v46';   // 更新を反映したいときは v2, v3... と上げる
+const CACHE = 'sayonara-v47';   // 更新を反映したいときは v2, v3... と上げる
 const FILES = ['./', './index.html', './style.css', './manifest.json', './Honoka_Shin_Mincho_L.otf', './icon.png', './door.png', './tofate.png', './fate.png', './apple.png', './mug.png'];
 
 self.addEventListener('install', (event) => {
@@ -15,10 +15,8 @@ self.addEventListener('activate', (event) => {
 });
 
 // ネットワーク優先。つながらないときだけ保存したものを使う(オフラインでも動く)
-// ※音声ファイルやRangeリクエストはiOS Safari等で再生不良になるためSWを素通りさせる
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  if (event.request.headers.has('range') || /\.(mp3|m4a|wav|ogg)(\?|$)/i.test(event.request.url)) return;
   event.respondWith(
     fetch(event.request)
       .then((res) => {
