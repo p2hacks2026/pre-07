@@ -1,4 +1,4 @@
-const CACHE = 'sayonara-v39';   // 更新を反映したいときは v2, v3... と上げる
+const CACHE = 'sayonara-v43';   // 更新を反映したいときは v2, v3... と上げる
 const FILES = ['./', './index.html', './style.css', './manifest.json', './Honoka_Shin_Mincho_L.otf', './icon.png', './door.png', './tofate.png', './fate.png', './apple.png', './mug.png', './music.m4a'];
 
 self.addEventListener('install', (event) => {
