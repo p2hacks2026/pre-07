@@ -129,7 +129,7 @@
     (function () {
       if (SHELL) { buildShell(); return; }
 
-      const LIFETIME = 60000;       // 存在が消えるまで(ミリ秒)。試作は約30秒、「もう少し長く」で40秒
+      const LIFETIME = 30000;       // 存在が消えるまで(ミリ秒)。試作は約30秒、「もう少し長く」で40秒
       const TOFATE_MS = 1400;       // tofate.png を挟んでから fate.png に切り替わるまで(ミリ秒)
       const GOODBYE_DELAY = 5500;   // fate.png になってから暗転を始めるまで(ミリ秒)
       const APPLE_DELAY = 5000;     // 存在が生まれてからりんごが降ってくるまで(ミリ秒)
